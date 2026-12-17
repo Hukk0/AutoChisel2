@@ -1,0 +1,72 @@
+Auto Chisel 2 License
+
+Copyright (c) 2026, Hukko. All rights reserved, except as granted below.
+
+You may, free of charge:
+
+1. Use the mod.
+2. Read, build and modify the source code.
+3. Fork this repository and submit pull requests.
+4. Share the mod and modified versions of it with others (for example with
+   friends, on your own server, or in your own Git repository).
+
+Conditions:
+
+a. Uploading the mod or any modified version of it to the Vintage Story Mod DB
+   (mods.vintagestory.at) requires prior written permission from Hukko.
+b. Keep this license and the copyright notices below in every copy, modified or
+   not.
+c. A modified version must say clearly that it is modified and is not the
+   official Auto Chisel 2.
+d. By submitting a pull request or other contribution to this repository, you
+   agree that it may be used under this license.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+-------------------------------------------------------------------------------
+
+The .chisel file format
+
+The .chisel model format, as described in docs/chisel-format.md, is public.
+Anyone may read and write .chisel files and implement the format in their own
+software, mods and tools, free of charge, without asking and without the
+conditions above. The conditions above apply to this mod's code, not to the
+format.
+
+The generator scripts you write yourself are yours. The code examples in
+docs/generators.md may be used freely in your own generators.
+
+-------------------------------------------------------------------------------
+
+Auto Chisel 2 is a continuation of AutoChisel by Metalismatic
+(https://mods.vintagestory.at/chisel,
+https://github.com/Metalismaticus/Automatic-chiselling-REBORN), which in turn is
+based on Automatic Chiselling by Skif_97 (https://mods.vintagestory.at/autochisel,
+https://github.com/Skif97/AutomaticChiselling).
+
+The parts that come from Automatic Chiselling remain under their original
+license:
+
+MIT License
+
+Copyright (c) Skif_97
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

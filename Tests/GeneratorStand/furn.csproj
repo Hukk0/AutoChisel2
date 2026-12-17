@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><NoWarn>CS8632;CS0168;CS0219;CS0414;CS0169</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\Bonsai.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\Sofa.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\Bed.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\Lamp.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\Table.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\Fountain.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\WoodFurniture.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\TV.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\Fence.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\StreetLamp.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\Chandelier.cs" />
+    <Compile Include="D:\VintageStoryModding\AutoChisel\DefaultScripts\StatuePose.cs" />
+    <Reference Include="AutoChisel"><HintPath>D:\VintageStoryModding\AutoChisel\bin\Debug\net10.0\AutoChisel.dll</HintPath></Reference>
+    <Reference Include="VintagestoryAPI"><HintPath>D:\VintageStoryModding\Lib\VintagestoryAPI.dll</HintPath></Reference>
+    <Reference Include="SkiaSharp"><HintPath>D:\VintageStoryModding\Lib\SkiaSharp.dll</HintPath></Reference>
+    <Reference Include="VSEssentials"><HintPath>D:\VintageStoryModding\Lib\VSEssentials.dll</HintPath></Reference>
+    <Reference Include="VSSurvivalMod"><HintPath>D:\VintageStoryModding\Lib\VSSurvivalMod.dll</HintPath></Reference>
+    <Reference Include="OpenTK.Graphics"><HintPath>D:\VintageStoryModding\Lib\OpenTK.Graphics.dll</HintPath></Reference>
+    <Reference Include="OpenTK.Core"><HintPath>D:\VintageStoryModding\Lib\OpenTK.Core.dll</HintPath></Reference>
+    <Reference Include="OpenTK.Mathematics"><HintPath>D:\VintageStoryModding\Lib\OpenTK.Mathematics.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>D:\VintageStoryModding\Lib\Newtonsoft.Json.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

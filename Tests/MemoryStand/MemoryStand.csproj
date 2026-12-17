@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Memory of the previews without the game: a hidden OpenGL window, the game's own mesh upload, the mod's real
+       HologramRenderer / GpuModelView / BlockProjectionRenderer. Build the mod first, then:
+       dotnet run -c Release [scenario] [models]   (see Program.cs) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The mod shows its internals to this name. -->
+    <AssemblyName>AutoChisel.Tests</AssemblyName>
+    <RootNamespace>MemoryStand</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- As the game's runtimeconfig: workstation, concurrent. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+    <ModDll Condition="'$(ModDll)' == ''">..\..\bin\Debug\net10.0\AutoChisel.dll</ModDll>
+    <Game>D:\Vintage Story\Vintagestory Official</Game>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="AutoChisel"><HintPath>$(ModDll)</HintPath></Reference>
+    <Reference Include="VintagestoryAPI"><HintPath>$(Game)\VintagestoryAPI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VintagestoryLib"><HintPath>$(Game)\VintagestoryLib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VSSurvivalMod"><HintPath>$(Game)\Mods\VSSurvivalMod.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Graphics"><HintPath>$(Game)\Lib\OpenTK.Graphics.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Core"><HintPath>$(Game)\Lib\OpenTK.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Mathematics"><HintPath>$(Game)\Lib\OpenTK.Mathematics.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Windowing.Common"><HintPath>$(Game)\Lib\OpenTK.Windowing.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Windowing.Desktop"><HintPath>$(Game)\Lib\OpenTK.Windowing.Desktop.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Windowing.GraphicsLibraryFramework"><HintPath>$(Game)\Lib\OpenTK.Windowing.GraphicsLibraryFramework.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="cairo-sharp"><HintPath>$(Game)\Lib\cairo-sharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(Game)\Lib\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

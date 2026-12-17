@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Memory and time of very big generated / imported models, stage by stage. See Program.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>14.0</LangVersion>
+    <Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><AssemblyName>AutoChisel.Tests</AssemblyName>
+    <RootNamespace>BigModels</RootNamespace><NoWarn>CS8632;CS0168;CS0219;CS0414;CS0169</NoWarn>
+    <ServerGarbageCollector>false</ServerGarbageCollector><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ModDll Condition="'$(ModDll)' == ''">..\..\bin\Debug\net10.0\AutoChisel.dll</ModDll>
+    <ScriptsDir Condition="'$(ScriptsDir)' == ''">..\..\DefaultScripts</ScriptsDir>
+  </PropertyGroup>
+  <!-- Against an old build of the mod, to compare with: -p:Old=1 (Placement.cs and PageFile.cs use what old builds do not have). -->
+  <PropertyGroup Condition="'$(Old)' == '1'"><DefineConstants>$(DefineConstants);OLD</DefineConstants></PropertyGroup>
+  <ItemGroup Condition="'$(Old)' == '1'"><Compile Remove="Placement.cs;PageFile.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(ScriptsDir)\Sphere.cs;$(ScriptsDir)\Cube.cs;$(ScriptsDir)\Dome.cs;$(ScriptsDir)\Cone.cs;$(ScriptsDir)\Cylinder.cs;$(ScriptsDir)\Wall.cs;$(ScriptsDir)\Arch.cs;$(ScriptsDir)\Tunnel.cs;$(ScriptsDir)\Column.cs;$(ScriptsDir)\Table.cs;$(ScriptsDir)\Fountain.cs;$(ScriptsDir)\Lamp.cs;$(ScriptsDir)\StepLadder.cs;$(ScriptsDir)\SpiralStairs.cs;$(ScriptsDir)\FlightStairs.cs;$(ScriptsDir)\KhrushchevkaPanelGenerator.cs;$(ScriptsDir)\StalinkaGenerator.cs;$(ScriptsDir)\JapaneseHouse.cs;$(ScriptsDir)\Bonsai.cs;$(ScriptsDir)\Sofa.cs;$(ScriptsDir)\Bed.cs;$(ScriptsDir)\Fence.cs;$(ScriptsDir)\WoodFurniture.cs;$(ScriptsDir)\StreetLamp.cs;$(ScriptsDir)\Chandelier.cs" />
+    <Reference Include="AutoChisel"><HintPath>$(ModDll)</HintPath></Reference>
+    <Reference Include="VintagestoryAPI"><HintPath>..\..\..\Lib\VintagestoryAPI.dll</HintPath></Reference>
+    <Reference Include="VSSurvivalMod"><HintPath>..\..\..\Lib\VSSurvivalMod.dll</HintPath></Reference>
+    <Reference Include="VintagestoryLib"><HintPath>..\..\..\Lib\VintagestoryLib.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>..\..\..\Lib\Newtonsoft.Json.dll</HintPath></Reference>
+    <Reference Include="cairo-sharp"><HintPath>..\..\..\Lib\cairo-sharp.dll</HintPath></Reference>
+    <Reference Include="SkiaSharp"><HintPath>..\..\..\Lib\SkiaSharp.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

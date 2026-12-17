@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Headless tests of the model formats: integrity (before / after), memory and machine load.
+       Build the mod first (dotnet build ..\AutoChisel.csproj), then run the tests with: dotnet run -c Release [command]. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>AutoChisel.Tests</AssemblyName>
+    <RootNamespace>AutoChiselTests</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <!-- Its own project; its bin folder also holds an old AutoChisel.dll that would be picked over ModDll. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);GeneratorStand\**;MemoryStand\**;BigModels\**</DefaultItemExcludes>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+    <ModDll Condition="'$(ModDll)' == ''">..\bin\Debug\net10.0\AutoChisel.dll</ModDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="AutoChisel">
+      <HintPath>$(ModDll)</HintPath>
+    </Reference>
+    <Reference Include="VintagestoryAPI">
+      <HintPath>..\..\Lib\VintagestoryAPI.dll</HintPath>
+    </Reference>
+    <Reference Include="VSSurvivalMod">
+      <HintPath>..\..\Lib\VSSurvivalMod.dll</HintPath>
+    </Reference>
+    <Reference Include="VintagestoryLib">
+      <HintPath>..\..\Lib\VintagestoryLib.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>..\..\Lib\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="protobuf-net">
+      <HintPath>..\..\Lib\protobuf-net.dll</HintPath>
+    </Reference>
+    <Reference Include="cairo-sharp">
+      <HintPath>..\..\Lib\cairo-sharp.dll</HintPath>
+    </Reference>
+    <Reference Include="SkiaSharp">
+      <HintPath>..\..\Lib\SkiaSharp.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
