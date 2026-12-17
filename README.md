@@ -8,7 +8,7 @@ Mod page and downloads: https://mods.vintagestory.at/autochisel2
 
 | | |
 |---|---|
-| ![Generators](docs/images/en/gen-japanese.png) | ![Colours](docs/images/en/colours.png) |
+| ![Generators](docs/images/en/gen-japanese-house.png) | ![Colours](docs/images/en/colours.png) |
 | ![Import mesh](docs/images/en/import.png) | ![Pixel art](docs/images/en/pixelart.png) |
 
 ## Documentation
