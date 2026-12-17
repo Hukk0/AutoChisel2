@@ -4,7 +4,7 @@ A generator is a C# file that builds a model from a few settings: a house from i
 
 The mod ships with about thirty generators (houses, furniture, stairs, lamps, a fountain, a bonsai, text, QR codes and simple shapes). You can change them or add your own. You don't have to write code yourself: see [Let an AI write it](#let-an-ai-write-it).
 
-![Generators tab](images/en/gen-japanese.png)
+![Generators tab](images/en/gen-japanese-house.png)
 
 ## Where the files are
 
