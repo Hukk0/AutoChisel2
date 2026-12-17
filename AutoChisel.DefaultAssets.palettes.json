@@ -1,0 +1,304 @@
+[
+  {
+    "key": "bw-creative",
+    "name": "Black & White (Creative)",
+    "include": [
+      "creativeblock-64",
+      "creativeblock-79"
+    ],
+    "except": []
+  },
+  {
+    "key": "bw-survival",
+    "name": "Black & White (Survival)",
+    "include": [
+      "rock-basalt",
+      "sand-chalk"
+    ],
+    "except": []
+  },
+  {
+    "key": "survival",
+    "name": "Simple Survival Materials",
+    "include": [
+      "rock-*",
+      "rockpolished-*",
+      "sand-*",
+      "rammed-light-plain",
+      "plaster-plain"
+    ],
+    "except": [
+      "rock-tuff",
+      "sand-*-*"
+    ]
+  },
+  {
+    "key": "bettersurv",
+    "name": "Better Materials by GenericK",
+    "include": [
+      "creativeblock-*",
+      "rock-*",
+      "rockpolished-*",
+      "sand-*",
+      "daub-*-normal",
+      "plaster-plain",
+      "snowblock",
+      "packedglacierice"
+    ],
+    "except": [
+      "rock-tuff",
+      "crackedrock-tuff",
+      "rock-scoria",
+      "crackedrock-scoria",
+      "soil-verylow-none",
+      "gravel-*-*-*",
+      "cobblestone-coral",
+      "sand-*-*",
+      "planks-rottenebony-*",
+      "planks-agedebony-*",
+      "*-travertine*",
+      "creativeblock-78",
+      "creativeblock-77",
+      "creativeblock-76",
+      "creativeblock-74",
+      "creativeblock-73",
+      "creativeblock-72",
+      "creativeblock-71",
+      "creativeblock-69",
+      "creativeblock-68",
+      "creativeblock-67",
+      "creativeblock-64"
+    ]
+  },
+  {
+    "key": "bettersurv3",
+    "name": "Better Materials Reduced",
+    "include": [
+      "creativeblock-*",
+      "rock-*",
+      "sand-*",
+      "daub-*-normal",
+      "plaster-plain",
+      "snowblock",
+      "packedglacierice"
+    ],
+    "except": [
+      "*-shale*",
+      "*-travertine*",
+      "*-phyllite*",
+      "*-chalk*",
+      "*suevite*",
+      "*-kimberlite*",
+      "rock-sandstone",
+      "sand-granite",
+      "rock-tuff",
+      "crackedrock-tuff",
+      "rock-scoria",
+      "crackedrock-scoria",
+      "soil-verylow-none",
+      "gravel-*-*-*",
+      "cobblestone-coral",
+      "sand-*-*",
+      "planks-rottenebony-*",
+      "planks-agedebony-*",
+      "creativeblock-78",
+      "creativeblock-77",
+      "creativeblock-76",
+      "creativeblock-74",
+      "creativeblock-73",
+      "creativeblock-72",
+      "creativeblock-71",
+      "creativeblock-70",
+      "creativeblock-69",
+      "creativeblock-68",
+      "creativeblock-67",
+      "creativeblock-64"
+    ]
+  },
+  {
+    "key": "bettersurvPIXIE",
+    "name": "Better Materials PIXIE",
+    "include": [
+      "rock-*",
+      "sand-*",
+      "daub-*-normal",
+      "plaster-plain",
+      "snowblock",
+      "packedglacierice"
+    ],
+    "except": [
+      "*-shale*",
+      "*-phyllite*",
+      "*-chalk*",
+      "*-travertine*",
+      "*suevite*",
+      "*-kimberlite*",
+      "*marble*",
+      "rock-sandstone",
+      "sand-granite",
+      "rock-tuff",
+      "crackedrock-tuff",
+      "rock-scoria",
+      "crackedrock-scoria",
+      "soil-verylow-none",
+      "gravel-*-*-*",
+      "cobblestone-coral",
+      "sand-*-*",
+      "planks-rottenebony-*",
+      "planks-agedebony-*"
+    ]
+  },
+  {
+    "key": "bettersurv4",
+    "name": "Better Materials Reduced + Creative",
+    "include": [
+      "creativeblock-*",
+      "rock-*",
+      "sand-*",
+      "daub-*-normal",
+      "plaster-plain",
+      "snowblock",
+      "packedglacierice"
+    ],
+    "except": [
+      "*-shale*",
+      "*-phyllite*",
+      "*-chalk*",
+      "*suevite*",
+      "*-kimberlite*",
+      "rock-sandstone",
+      "sand-granite",
+      "*-travertine*",
+      "rock-tuff",
+      "crackedrock-tuff",
+      "rock-scoria",
+      "crackedrock-scoria",
+      "soil-verylow-none",
+      "gravel-*-*-*",
+      "cobblestone-coral",
+      "sand-*-*",
+      "planks-rottenebony-*",
+      "planks-agedebony-*"
+    ]
+  },
+  {
+    "key": "survival",
+    "name": "Survival Materials",
+    "include": [
+      "rock-*",
+      "rockpolished-*",
+      "cobblestone-*",
+      "sand-*",
+      "soil-*-none",
+      "packeddirt",
+      "gravel-*",
+      "stonebricks-*",
+      "planks-*-ud",
+      "polishedrockold-full-*",
+      "crackedrock-*",
+      "daub-*",
+      "rammed-light-*",
+      "agedstonebricks-*",
+      "muddygravel",
+      "brickcourse-*",
+      "claybricks-good-*",
+      "refractorybricks-good-*",
+      "plaster-plain",
+      "plaster-square",
+      "snowblock",
+      "strawbedding"
+    ],
+    "except": [
+      "rock-tuff",
+      "crackedrock-tuff",
+      "rock-scoria",
+      "crackedrock-scoria",
+      "soil-verylow-none",
+      "gravel-*-*-*",
+      "cobblestone-coral",
+      "sand-*-*",
+      "planks-rottenebony-*",
+      "planks-agedebony-*"
+    ]
+  },
+  {
+    "key": "stainedglass",
+    "name": "Stained Glass",
+    "include": [
+      "glassslab-*-down-free",
+      "glass-*"
+    ],
+    "except": [
+      "glass-plain",
+      "glass-vintage",
+      "glassslab-plain-down-free",
+      "glassslab-vintage-down-free"
+    ]
+  },
+  {
+    "key": "stainedglassbasalt",
+    "name": "Stained Glass + Basalt",
+    "include": [
+      "glassslab-*-down-free",
+      "glass-*",
+      "rock-basalt"
+    ],
+    "except": [
+      "glass-plain",
+      "glass-vintage",
+      "glassslab-plain-down-free",
+      "glassslab-vintage-down-free"
+    ]
+  },
+  {
+    "key": "creative",
+    "name": "Creative Blocks",
+    "include": [
+      "creativeblock-*"
+    ],
+    "except": []
+  },
+  {
+    "key": "creativecomp",
+    "name": "Comprehensive (Creative + Survival)",
+    "include": [
+      "creativeblock-*",
+      "rock-*",
+      "rockpolished-*",
+      "cobblestone-*",
+      "sand-*",
+      "soil-*-none",
+      "packeddirt",
+      "gravel-*",
+      "stonebricks-*",
+      "planks-*-ud",
+      "polishedrockold-full-*",
+      "polishedrockold-cobbled-*",
+      "crackedrock-*",
+      "daub-*",
+      "rammed-light-*",
+      "agedstonebricks-*",
+      "randomizer-normal",
+      "sludgygravel",
+      "muddygravel",
+      "dirtygravel-*",
+      "cobbleskull-*",
+      "rawclay-*-none",
+      "ore-*",
+      "brickcourse-*",
+      "brickruin-*",
+      "claybricks-good-*",
+      "claybricks-uneven-*",
+      "refractorybricks-good-*",
+      "plaster-plain",
+      "plaster-square",
+      "snowblock",
+      "strawbedding"
+    ],
+    "except": [
+      "cobblestone-coral",
+      "gravel-*-*-*",
+      "sand-*-*"
+    ]
+  }
+]

@@ -1,0 +1,109 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>AutoChisel</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+    <!-- The mod is built and deployed in the Debug configuration, which by default tells the runtime not
+         to optimize the dll at all: every calculation of the mod (stroke planner, block building, surface)
+         ran two to three times slower in the game than the same code optimized. Symbols (.pdb) are still
+         produced; remove this line only to step through the code in a debugger. -->
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <PropertyGroup>
+    <ModFolder>$(APPDATA)\VintagestoryData\Mods\Auto_Chisel_2</ModFolder>
+    <ModZipStage>$(BaseIntermediateOutputPath)modzip\</ModZipStage>
+  </PropertyGroup>
+  <!-- modinfo.json and modicon.png live next to this file; the build copies them into the mod folder. The archive is
+       named after the version in modinfo.json (Auto_Chisel_2-1.0.0.zip): bump the version there only. -->
+  <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)\modinfo.json')">
+    <ModVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\modinfo.json')), '"version"\s*:\s*"([^"]+)"').Groups[1].Value)</ModVersion>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ModZipName Condition="'$(ModVersion)' != ''">Auto_Chisel_2-$(ModVersion).zip</ModZipName>
+    <ModZipName Condition="'$(ModVersion)' == ''">Auto_Chisel_2.zip</ModZipName>
+  </PropertyGroup>
+  <Target Name="PostBuildCopy" AfterTargets="Build">
+    <Copy
+      SourceFiles="$(OutputPath)$(AssemblyName).dll;modinfo.json;modicon.png"
+      DestinationFolder="$(ModFolder)"
+      SkipUnchangedFiles="false" />
+  </Target>
+  <!-- After the copy: pack the mod into $(ModFolder)\$(ModZipName) (fresh dll/pdb/deps.json from the build,
+       modinfo.json and modicon.png from the mod folder), ready to upload. -->
+  <Target Name="PackModZip" AfterTargets="PostBuildCopy">
+    <RemoveDir Directories="$(ModZipStage)" />
+    <ItemGroup>
+      <ModZipFile Include="$(OutputPath)$(AssemblyName).dll;$(OutputPath)$(AssemblyName).pdb;$(OutputPath)$(AssemblyName).deps.json" />
+      <ModZipFile Include="modinfo.json;modicon.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModZipFile)" DestinationFolder="$(ModZipStage)" Condition="Exists('%(FullPath)')" />
+    <ZipDirectory SourceDirectory="$(ModZipStage)" DestinationFile="$(ModFolder)\$(ModZipName)" Overwrite="true" />
+    <Message Importance="high" Text="Mod archive: $(ModFolder)\$(ModZipName)" />
+  </Target>
+  <ItemGroup>
+    <!-- Default generator scripts: not compiled into the mod, embedded and installed into
+         autochisel/scripts/ at startup (see ModPaths.InstallDefaultScripts). -->
+    <Compile Remove="DefaultScripts\**" />
+    <None Remove="AutoChisel.DefaultAssets.AutoChisel.vox" />
+    <None Remove="AutoChisel.DefaultAssets.AutoChisel.png" />
+    <None Remove="AutoChisel.DefaultAssets.palettes.json" />
+    <EmbeddedResource Include="AutoChisel.DefaultAssets.palettes.json" LogicalName="AutoChisel.DefaultAssets.palettes.json" />
+    <EmbeddedResource Include="DefaultScripts\*.cs" LogicalName="AutoChisel.DefaultScripts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="AutoChisel.DefaultAssets.AutoChisel.vox" LogicalName="AutoChisel.DefaultAssets.AutoChisel.vox" />
+    <EmbeddedResource Include="AutoChisel.DefaultAssets.AutoChisel.png" LogicalName="AutoChisel.DefaultAssets.AutoChisel.png" />
+  </ItemGroup>
+  <!-- Game DLLs: a game install from the VINTAGE_STORY environment variable (DLLs in the root, Lib and Mods),
+       or else a flat folder ..\Lib with all of them (LibDir can be passed with -p:LibDir=...). -->
+  <PropertyGroup Condition="'$(LibDir)' == '' And '$(VINTAGE_STORY)' != ''">
+    <GameRoot>$(VINTAGE_STORY)</GameRoot>
+    <GameLib>$(VINTAGE_STORY)\Lib</GameLib>
+    <GameMods>$(VINTAGE_STORY)\Mods</GameMods>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GameRoot)' == ''">
+    <LibDir Condition="'$(LibDir)' == ''">..\Lib</LibDir>
+    <GameRoot>$(LibDir)</GameRoot>
+    <GameLib>$(LibDir)</GameLib>
+    <GameMods>$(LibDir)</GameMods>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI">
+      <HintPath>$(GameRoot)\VintagestoryAPI.dll</HintPath>
+    </Reference>
+    <Reference Include="VSSurvivalMod">
+      <HintPath>$(GameMods)\VSSurvivalMod.dll</HintPath>
+    </Reference>
+    <Reference Include="VintagestoryLib">
+      <HintPath>$(GameRoot)\VintagestoryLib.dll</HintPath>
+    </Reference>
+    <Reference Include="OpenTK.Graphics">
+      <HintPath>$(GameLib)\OpenTK.Graphics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="cairo-sharp">
+      <HintPath>$(GameLib)\cairo-sharp.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(GameLib)\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(GameLib)\0Harmony.dll</HintPath>
+    </Reference>
+    <Reference Include="SkiaSharp">
+      <HintPath>$(GameLib)\SkiaSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis">
+      <HintPath>$(GameLib)\Microsoft.CodeAnalysis.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp">
+      <HintPath>$(GameLib)\Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
