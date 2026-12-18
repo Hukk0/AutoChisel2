@@ -4,7 +4,7 @@ Client-side mod for [Vintage Story](https://www.vintagestory.at/): pick a model,
 
 Mod page and downloads: https://mods.vintagestory.at/autochisel2
 
-![Models](docs/images/en/models.png)
+![Models](docs/images/en/models-list.png)
 
 | | |
 |---|---|
