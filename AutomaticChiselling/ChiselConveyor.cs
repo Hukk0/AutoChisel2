@@ -2450,7 +2450,7 @@ public class ChiselConveyor
         {
             // The verification only compares chisel blocks; a position that ended up as air is said here.
             BlockPos e = empty[0];
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.L("{0} model positions are empty (no block to chisel, or it vanished while cutting), e.g. at {1}, {2}, {3}.", "{0} позиций модели пустые (не было блока или он исчез при вырезании), например {1}, {2}, {3}."), empty.Count, e.X, e.Y, e.Z));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L("{0} model positions are empty (no block to chisel, or it vanished while cutting), e.g. at {1}, {2}, {3}.", "{0} позиций модели пустые (не было блока или он исчез при вырезании), например {1}, {2}, {3}."), empty.Count, e.X, e.Y, e.Z));
             capi.Logger.Warning($"[AutoChisel] {empty.Count} model positions are air after chiselling: " + string.Join("; ", empty.Take(20)) + (empty.Count > 20 ? " …" : ""));
         }
         if (PartialUnplannable > 0)
@@ -2463,7 +2463,7 @@ public class ChiselConveyor
             return;
         }
         BlockPos first = stuck[0];
-        capi.ShowChatMessage(string.Format(Lang.T("[AutoChisel] {0} blocks could not be chiselled (the server refused them), e.g. at {1}, {2}, {3}."), stuck.Count, first.X, first.Y, first.Z));
+        capi.ShowChatMessage(string.Format(Lang.T("[Auto Chisel 2] {0} blocks could not be chiselled (the server refused them), e.g. at {1}, {2}, {3}."), stuck.Count, first.X, first.Y, first.Z));
         capi.Logger.Warning($"[AutoChisel] {stuck.Count} blocks never became chisel blocks: " + string.Join("; ", stuck.Take(20)) + (stuck.Count > 20 ? " …" : ""));
     }
 
@@ -3493,7 +3493,7 @@ public class ChiselConveyor
         }
         if (breakFirstChecked >= 32 && breakFirstOk == 0)
         {
-            capi.ShowChatMessage("[AutoChisel] " + Lang.T("Blocks are not breaking — the server rejects it. Skipping the breaking step."));
+            capi.ShowChatMessage("[Auto Chisel 2] " + Lang.T("Blocks are not breaking — the server rejects it. Skipping the breaking step."));
             capi.Logger.Warning($"[AutoChisel] 0 of {breakFirstChecked} break packets worked (game mode {capi.World.Player?.WorldData?.CurrentGameMode}) — skipping the breaking phase.");
             pendingBreaks.Clear();
             pendingChiselBreaks.Clear();
@@ -3509,15 +3509,15 @@ public class ChiselConveyor
         SetServerLag(0);
         if (breakFailed > 0)
         {
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.T("Could not break {0} blocks — they stay in place."), breakFailed));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.T("Could not break {0} blocks — they stay in place."), breakFailed));
         }
         if (breakChiselled > 0)
         {
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.L("{0} too hard blocks were made chisel blocks and broken.", "Слишком твёрдых блоков сделано чизл-блоками и сломано: {0}."), breakChiselled));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L("{0} too hard blocks were made chisel blocks and broken.", "Слишком твёрдых блоков сделано чизл-блоками и сломано: {0}."), breakChiselled));
         }
         if (breakSkipped > 0)
         {
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.T("Skipped {0} blocks: the tool in hand is too weak for them, or the land is claimed."), breakSkipped));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.T("Skipped {0} blocks: the tool in hand is too weak for them, or the land is claimed."), breakSkipped));
         }
         SaveProgress();
     }

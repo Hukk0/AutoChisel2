@@ -84,7 +84,7 @@ public static class BackgroundWork
 					long now = Environment.TickCount64;
 					if (now < nextMemoryNotice) return;
 					nextMemoryNotice = now + 5000;
-					capi.ShowChatMessage("[AutoChisel] " + (modelListJob ? Lang.L(
+					capi.ShowChatMessage("[Auto Chisel 2] " + (modelListJob ? Lang.L(
 						"Not enough memory to update the model list. The files are unchanged.",
 						"Не хватило памяти для обновления списка моделей. Файлы остались на месте.") : ModelMemoryWatch.Message));
 				});

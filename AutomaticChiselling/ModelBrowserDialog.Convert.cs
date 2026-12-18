@@ -385,7 +385,7 @@ public partial class ModelBrowserDialog
             // The materials the .vox could not hold go into the new file; the next .vox with materials, if any, is converted.
             ModelMaterials.Refresh();
             SavePersistedMappings();
-            PrepareSavedCard(name, r.CardSource, () => capi.ShowChatMessage("[AutoChisel] " + savedStatus));
+            PrepareSavedCard(name, r.CardSource, () => capi.ShowChatMessage("[Auto Chisel 2] " + savedStatus));
             if (IsOpened())
             {
                 SetupDialog();
@@ -433,7 +433,7 @@ public partial class ModelBrowserDialog
             OnLoadFinished?.Invoke(progress);
             convertBusy = false;
             convertStatus = string.Format(Lang.L("Saved exports/{0}: {1:N0} voxels, {2}.", "Сохранено exports/{0}: вокселей {1:N0}, {2}."), Path.GetFileName(r.FilePath), r.Voxels, FormatSize(r.SizeAfter));
-            capi.ShowChatMessage("[AutoChisel] " + convertStatus);
+            capi.ShowChatMessage("[Auto Chisel 2] " + convertStatus);
             if (IsOpened())
             {
                 SetupDialog();
@@ -554,7 +554,7 @@ public partial class ModelBrowserDialog
                 string fname = Path.GetFileName(r.FilePath);
                 convertStatus = string.Format(Lang.L("Saved WorldEdit/{0}: {1} blocks, {2} of them chisel blocks.", "Сохранено WorldEdit/{0}: блоков {1}, из них чизел-блоков {2}."), fname, r.Blocks, r.ChiselBlocks)
                     + ((r.AutoPicked > 0) ? (" " + string.Format(Lang.L("{0} colours had no material and were picked from the palette.", "{0} цветам без материала он подобран из палитры."), r.AutoPicked)) : "");
-                capi.ShowChatMessage("[AutoChisel] " + convertStatus + " " + string.Format(Lang.L("Paste: /we import {0}", "Вставка: /we import {0}"), Path.GetFileNameWithoutExtension(fname)));
+                capi.ShowChatMessage("[Auto Chisel 2] " + convertStatus + " " + string.Format(Lang.L("Paste: /we import {0}", "Вставка: /we import {0}"), Path.GetFileNameWithoutExtension(fname)));
             }
             if (IsOpened())
             {
@@ -598,11 +598,11 @@ public partial class ModelBrowserDialog
                 string savedStatus = convertStatus;
                 PrepareSavedCard(r.ModelName, () => r.Storage, () =>
                 {
-                    capi.ShowChatMessage("[AutoChisel] " + savedStatus);
+                    capi.ShowChatMessage("[Auto Chisel 2] " + savedStatus);
                     if (r.Storage != null && !(IsRunActive?.Invoke() ?? false))
                     {
                         OnModelImported?.Invoke(r.Storage, r.Mapping);
-                        capi.ShowChatMessage("[AutoChisel] " + Lang.L("Loaded — right-click a block with an empty hand to place it.", "Загружено — ПКМ пустой рукой по блоку, чтобы поставить."));
+                        capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("Loaded — right-click a block with an empty hand to place it.", "Загружено — ПКМ пустой рукой по блоку, чтобы поставить."));
                     }
                 });
             }
