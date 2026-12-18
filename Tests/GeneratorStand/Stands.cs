@@ -21,7 +21,7 @@ public static partial class P
         ["chandelier"] = () => new ChandelierGenerator(),
         ["player"] = () =>
         {
-            StatuePoseGenerator.SeraphFile ??= @"D:\Vintage Story\Vintagestory Official\assets\game\shapes\entity\humanoid\seraph-faceless.json";
+            StatuePoseGenerator.SeraphFile ??= GameFolder.In(@"assets\game\shapes\entity\humanoid\seraph-faceless.json");
             return new PlayerStand();
         },
         ["model"] = () => new ModelStand(),
@@ -41,7 +41,7 @@ public static partial class P
         public GeneratedShape Generate(Dictionary<string, object> p)
         {
             string path = p.TryGetValue("path", out object o) ? o as string : null;
-            if (string.IsNullOrEmpty(path)) path = @"D:\Vintage Story\Vintagestory Official\assets\survival\shapes\block\metal\anvil\iron.json";
+            if (string.IsNullOrEmpty(path)) path = GameFolder.In(@"assets\survival\shapes\block\metal\anvil\iron.json");
             // a ready look file (fake-look.json of the player stand) goes in as it is: tests proto proportions
             if (Path.GetFileName(path).StartsWith("fake-look", StringComparison.OrdinalIgnoreCase)) files[path] = path;
             if (!files.TryGetValue(path, out string look))

@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 
 public static class FakeLook
 {
-    const string Assets = @"D:\Vintage Story\Vintagestory Official\assets";
+    static readonly string Assets = GameFolder.In("assets");
     static readonly string[] FaceNames = { "north", "east", "south", "west", "up", "down" };
 
     /// <summary>

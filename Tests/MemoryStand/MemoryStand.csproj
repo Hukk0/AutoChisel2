@@ -17,9 +17,11 @@
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <TieredPGO>true</TieredPGO>
     <ModDll Condition="'$(ModDll)' == ''">..\..\bin\Debug\net10.0\AutoChisel.dll</ModDll>
-    <Game>D:\Vintage Story\Vintagestory Official</Game>
+    <!-- The game's folder: the VINTAGE_STORY environment variable. -->
+    <Game>$(VINTAGE_STORY)</Game>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\GameFolder.cs" />
     <Reference Include="AutoChisel"><HintPath>$(ModDll)</HintPath></Reference>
     <Reference Include="VintagestoryAPI"><HintPath>$(Game)\VintagestoryAPI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="VintagestoryLib"><HintPath>$(Game)\VintagestoryLib.dll</HintPath><Private>false</Private></Reference>

@@ -20,7 +20,7 @@ namespace MemoryStand;
 /// </summary>
 public static class Program
 {
-	private const string GameDir = @"D:\Vintage Story\Vintagestory Official";
+	private static readonly string GameDir = GameFolder.Path;
 
 	[DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
 	private static extern IntPtr LoadLibraryW(string name);

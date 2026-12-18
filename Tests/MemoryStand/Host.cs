@@ -593,7 +593,7 @@ internal static class Host
 
 	private static IAsset Asset(AssetLocation loc)
 	{
-		string p = new[] { "game", "survival", "creative" }.Select(d => Path.Combine(@"D:\Vintage Story\Vintagestory Official\assets", d, loc.Path.Replace('/', '\\'))).FirstOrDefault(File.Exists);
+		string p = new[] { "game", "survival", "creative" }.Select(d => Path.Combine(GameFolder.In("assets"), d, loc.Path.Replace('/', '\\'))).FirstOrDefault(File.Exists);
 		if (p == null)
 		{
 			return null;

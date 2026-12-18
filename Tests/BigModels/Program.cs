@@ -76,7 +76,7 @@ internal static class Program
 	{
 		CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 		Console.OutputEncoding = System.Text.Encoding.UTF8;
-		SetDllDirectoryW(@"D:\Vintage Story\Vintagestory Official\Lib");
+		SetDllDirectoryW(GameFolder.In("Lib"));
 		ModSettings.Instance.MaxImportVoxels = 4398046511104L;
 		Thread t = new Thread(() =>
 		{

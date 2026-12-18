@@ -13,6 +13,9 @@
          ran two to three times slower in the game than the same code optimized. Symbols (.pdb) are still
          produced; remove this line only to step through the code in a debugger. -->
     <Optimize>true</Optimize>
+    <!-- No folders of the building computer inside the dll and the pdb. -->
+    <PathMap>$(MSBuildProjectDirectory)=/AutoChisel</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
   <PropertyGroup>
     <RootNamespace />

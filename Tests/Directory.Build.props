@@ -1,0 +1,15 @@
+<Project>
+  <!-- Game DLLs for all the test projects, found the way the mod finds them (AutoChisel.csproj): the install from the
+       VINTAGE_STORY environment variable, or else the flat folder Lib next to the repository. -->
+  <PropertyGroup Condition="'$(LibDir)' == '' And '$(VINTAGE_STORY)' != ''">
+    <GameRoot>$(VINTAGE_STORY)</GameRoot>
+    <GameLib>$(VINTAGE_STORY)\Lib</GameLib>
+    <GameMods>$(VINTAGE_STORY)\Mods</GameMods>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GameRoot)' == ''">
+    <LibDir Condition="'$(LibDir)' == ''">$(MSBuildThisFileDirectory)..\..\Lib</LibDir>
+    <GameRoot>$(LibDir)</GameRoot>
+    <GameLib>$(LibDir)</GameLib>
+    <GameMods>$(LibDir)</GameMods>
+  </PropertyGroup>
+</Project>
