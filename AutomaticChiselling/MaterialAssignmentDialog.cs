@@ -316,7 +316,7 @@ public class MaterialAssignmentDialog : OneTimeDialog
         List<Block> list = BlockColorPicker.InventoryBlocks(capi);
         if (list.Count == 0)
         {
-            capi.ShowChatMessage("[AutoChisel] " + Lang.L("No chisellable blocks in the hotbar or backpack.", "В хотбаре и рюкзаке нет блоков, которые можно чизлить."));
+            capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("No chisellable blocks in the hotbar or backpack.", "В хотбаре и рюкзаке нет блоков, которые можно чизлить."));
             SetupDialog();
             return;
         }
@@ -329,7 +329,7 @@ public class MaterialAssignmentDialog : OneTimeDialog
     {
         if (!BlockColorPicker.AutoPickFromPalette(capi, mapping, usedIndices, palette))
         {
-            capi.ShowChatMessage("[AutoChisel] " + Lang.L("The palette has no blocks that can be chiselled here.", "В палитре нет блоков, которые здесь можно чизлить."));
+            capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("The palette has no blocks that can be chiselled here.", "В палитре нет блоков, которые здесь можно чизлить."));
             SetupDialog();
             return;
         }
@@ -432,7 +432,7 @@ public class MaterialAssignmentDialog : OneTimeDialog
         if (!mapping.IsEmpty && !OriginalMaterials.Has(modelName))
         {
             OriginalMaterials.Set(modelName, mapping);
-            capi.ShowChatMessage("[AutoChisel] " + Lang.L("The previous materials are kept as the model's own palette (Restore brings them back).", "Прежние материалы запомнены как своя палитра модели (их вернёт «Вернуть»)."));
+            capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("The previous materials are kept as the model's own palette (Restore brings them back).", "Прежние материалы запомнены как своя палитра модели (их вернёт «Вернуть»)."));
         }
         if (key == SrcInventory)
         {
@@ -801,7 +801,7 @@ public class MaterialAssignmentDialog : OneTimeDialog
         mapping.CaptureFacing = own.CaptureFacing;
         ScanInventory();
         MappingChanged();
-        capi.ShowChatMessage("[AutoChisel] " + Lang.L("The model's own materials are back.", "Свои материалы модели возвращены."));
+        capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("The model's own materials are back.", "Свои материалы модели возвращены."));
     }
 
     private void RememberOwnPalette()
@@ -811,7 +811,7 @@ public class MaterialAssignmentDialog : OneTimeDialog
             return;
         }
         OriginalMaterials.Set(modelName, mapping);
-        capi.ShowChatMessage("[AutoChisel] " + Lang.L("These materials are remembered as the model's own palette.", "Эти материалы запомнены как своя палитра модели."));
+        capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("These materials are remembered as the model's own palette.", "Эти материалы запомнены как своя палитра модели."));
         SetupDialog();
     }
 

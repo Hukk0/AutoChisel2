@@ -781,7 +781,7 @@ public class BlockBuilder
         catch (Exception ex)
         {
             capi.Logger.Error("[AutoChisel] Builder tick failed: " + ex);
-            capi.ShowChatMessage("[AutoChisel] " + Lang.L("Builder stopped by an error: ", "Строитель остановлен из-за ошибки: ") + ex.Message);
+            capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("Builder stopped by an error: ", "Строитель остановлен из-за ошибки: ") + ex.Message);
             Stop();
         }
     }
@@ -1134,7 +1134,7 @@ public class BlockBuilder
         }
         string shapedNote = (PlacedShaped > 0) ? (" " + string.Format(Lang.L("Of them ready chisel blocks: {0}.", "Из них готовых чизел-блоков: {0}."), PlacedShaped)) : "";
         LetGo();
-        capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.L("Builder: {0} blocks placed.", "Строитель: поставлено блоков: {0}."), Placed) + shapedNote + ((parts.Count > 0) ? (" " + string.Join("; ", parts) + ".") : ""));
+        capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L("Builder: {0} blocks placed.", "Строитель: поставлено блоков: {0}."), Placed) + shapedNote + ((parts.Count > 0) ? (" " + string.Join("; ", parts) + ".") : ""));
         OnProgressChanged?.Invoke(100f);
         OnCompleted?.Invoke();
     }

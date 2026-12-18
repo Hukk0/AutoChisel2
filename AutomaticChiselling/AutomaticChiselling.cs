@@ -154,14 +154,14 @@ public class AutomaticChiselling : ModSystem
         };
         capi.Input.InWorldAction += OnInWorldAction;
         capi.Event.LevelFinalize += TryAutoRestore;
-        capi.Input.RegisterHotKey("autochisel_browser", "AutoChisel: Open Model Browser", GlKeys.Z, HotkeyType.GUIOrOtherControls, altPressed: false, ctrlPressed: false, shiftPressed: true);
+        capi.Input.RegisterHotKey("autochisel_browser", "Auto Chisel 2: Open Model Browser", GlKeys.Z, HotkeyType.GUIOrOtherControls, altPressed: false, ctrlPressed: false, shiftPressed: true);
         capi.Input.SetHotKeyHandler("autochisel_browser", OnToggleBrowser);
-        capi.Input.RegisterHotKey("autochisel_rotatecw", "AutoChisel: Rotate Y-axis CW", GlKeys.Right, HotkeyType.GUIOrOtherControls);
-        capi.Input.RegisterHotKey("autochisel_rotateccw", "AutoChisel: Rotate Y-axis CCW", GlKeys.Left, HotkeyType.GUIOrOtherControls);
-        capi.Input.RegisterHotKey("autochisel_tiltup", "AutoChisel: Tilt X-axis Up", GlKeys.Up, HotkeyType.GUIOrOtherControls);
-        capi.Input.RegisterHotKey("autochisel_tiltdown", "AutoChisel: Tilt X-axis Down", GlKeys.Down, HotkeyType.GUIOrOtherControls);
-        capi.Input.RegisterHotKey("autochisel_rollcw", "AutoChisel: Roll Z-axis CW", GlKeys.Right, HotkeyType.GUIOrOtherControls, altPressed: false, ctrlPressed: false, shiftPressed: true);
-        capi.Input.RegisterHotKey("autochisel_rollccw", "AutoChisel: Roll Z-axis CCW", GlKeys.Left, HotkeyType.GUIOrOtherControls, altPressed: false, ctrlPressed: false, shiftPressed: true);
+        capi.Input.RegisterHotKey("autochisel_rotatecw", "Auto Chisel 2: Rotate Y-axis CW", GlKeys.Right, HotkeyType.GUIOrOtherControls);
+        capi.Input.RegisterHotKey("autochisel_rotateccw", "Auto Chisel 2: Rotate Y-axis CCW", GlKeys.Left, HotkeyType.GUIOrOtherControls);
+        capi.Input.RegisterHotKey("autochisel_tiltup", "Auto Chisel 2: Tilt X-axis Up", GlKeys.Up, HotkeyType.GUIOrOtherControls);
+        capi.Input.RegisterHotKey("autochisel_tiltdown", "Auto Chisel 2: Tilt X-axis Down", GlKeys.Down, HotkeyType.GUIOrOtherControls);
+        capi.Input.RegisterHotKey("autochisel_rollcw", "Auto Chisel 2: Roll Z-axis CW", GlKeys.Right, HotkeyType.GUIOrOtherControls, altPressed: false, ctrlPressed: false, shiftPressed: true);
+        capi.Input.RegisterHotKey("autochisel_rollccw", "Auto Chisel 2: Roll Z-axis CCW", GlKeys.Left, HotkeyType.GUIOrOtherControls, altPressed: false, ctrlPressed: false, shiftPressed: true);
         capi.Input.SetHotKeyHandler("autochisel_rotatecw", OnRotateCW);
         capi.Input.SetHotKeyHandler("autochisel_rotateccw", OnRotateCCW);
         capi.Input.SetHotKeyHandler("autochisel_tiltup", OnTiltUp);
@@ -249,7 +249,7 @@ public class AutomaticChiselling : ModSystem
     {
         if (AnyRunActive)
         {
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Stop the run before copying.", "[AutoChisel] Остановите работу, прежде чем копировать."));
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Stop the run before copying.", "[Auto Chisel 2] Остановите работу, прежде чем копировать."));
             return;
         }
         if (!copying)
@@ -311,10 +311,10 @@ public class AutomaticChiselling : ModSystem
         }
         if (copyMode.State != CopyModeState.Selected)
         {
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Select two corners first.", "[AutoChisel] Сначала выделите два угла."));
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Select two corners first.", "[Auto Chisel 2] Сначала выделите два угла."));
             return;
         }
-        capi.ShowChatMessage(Lang.T("[AutoChisel] Saving selection…"));
+        capi.ShowChatMessage(Lang.T("[Auto Chisel 2] Saving selection…"));
         int lastShown = 0;
         Action<int> progress = delegate (int percent)
         {
@@ -331,10 +331,10 @@ public class AutomaticChiselling : ModSystem
             {
                 if (res.Error != null || res.JsonPath == null)
                 {
-                    capi.ShowChatMessage(Lang.L("[AutoChisel] Save failed: ", "[AutoChisel] Не удалось сохранить: ") + (res.Error ?? "?"));
+                    capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Save failed: ", "[Auto Chisel 2] Не удалось сохранить: ") + (res.Error ?? "?"));
                     return;
                 }
-                capi.ShowChatMessage(string.Format(Lang.L("[AutoChisel] Saved WorldEdit schematic WorldEdit/{0} ({1} blocks). Paste: /we import {2}", "[AutoChisel] Сохранена схема WorldEdit/{0} (блоков: {1}). Вставка: /we import {2}"), res.FileName, res.Blocks, System.IO.Path.GetFileNameWithoutExtension(res.FileName)));
+                capi.ShowChatMessage(string.Format(Lang.L("[Auto Chisel 2] Saved WorldEdit schematic WorldEdit/{0} ({1} blocks). Paste: /we import {2}", "[Auto Chisel 2] Сохранена схема WorldEdit/{0} (блоков: {1}). Вставка: /we import {2}"), res.FileName, res.Blocks, System.IO.Path.GetFileNameWithoutExtension(res.FileName)));
                 browserDialog?.OnCopySaved();
                 copyHud.Hide();
             }, progress);
@@ -344,7 +344,7 @@ public class AutomaticChiselling : ModSystem
         {
             if (res.Error != null || res.FileName == null)
             {
-                capi.ShowChatMessage(Lang.L("[AutoChisel] Save failed: ", "[AutoChisel] Не удалось сохранить: ") + (res.Error ?? "?"));
+                capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Save failed: ", "[Auto Chisel 2] Не удалось сохранить: ") + (res.Error ?? "?"));
                 return;
             }
             string text = res.FileName;
@@ -356,7 +356,7 @@ public class AutomaticChiselling : ModSystem
                 // The blocks the world really had: restorable later from the Colours window.
                 OriginalMaterials.Set(text2, mapping);
             }
-            string savedMessage = "[AutoChisel] " + ((mapping != null && !mapping.IsEmpty)
+            string savedMessage = "[Auto Chisel 2] " + ((mapping != null && !mapping.IsEmpty)
                 ? string.Format(Lang.L("Saved model: {0} (with {1} pre-mapped materials)", "Модель сохранена: {0} (материалов назначено заранее: {1})"), text, mapping.AssignedCount)
                 : string.Format(Lang.L("Saved model: {0}", "Модель сохранена: {0}"), text));
             browserDialog?.OnCopySaved();
@@ -471,7 +471,7 @@ public class AutomaticChiselling : ModSystem
             }
             if (!TryParseCoords(text, out BlockPos pos, out Vec3i sub))
             {
-                capi.ShowChatMessage("[AutoChisel] " + Lang.L("Coordinates: type three numbers X Y Z, e.g. \"120 64 -35\", \"120.25 64 -35.5\" or \"~ ~ ~5\".", "Координаты: введите три числа X Y Z, например «120 64 -35», «120.25 64 -35.5» или «~ ~ ~5»."));
+                capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("Coordinates: type three numbers X Y Z, e.g. \"120 64 -35\", \"120.25 64 -35.5\" or \"~ ~ ~5\".", "Координаты: введите три числа X Y Z, например «120 64 -35», «120.25 64 -35.5» или «~ ~ ~5»."));
                 return;
             }
             // The fractions are the shift inside the block, to the voxel.
@@ -479,7 +479,7 @@ public class AutomaticChiselling : ModSystem
             // A model already in the world keeps its turn; a new one faces away from the player, as with a right click.
             ShowHologramAt(pos, keepFacing: placedInWorld);
             int dist = (int)Math.Round(capi.World.Player.Entity.Pos.DistanceTo(new Vec3d(pos.X + 0.5, pos.Y, pos.Z + 0.5)));
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.L("Hologram at {0} ({1} blocks from you): arrows to rotate, LMB to confirm.", "Голограмма в {0} ({1} блоков от вас): стрелки — поворот, ЛКМ — подтвердить."), CoordsText(" "), dist));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L("Hologram at {0} ({1} blocks from you): arrows to rotate, LMB to confirm.", "Голограмма в {0} ({1} блоков от вас): стрелки — поворот, ЛКМ — подтвердить."), CoordsText(" "), dist));
         };
         popup.TryOpen();
     }
@@ -784,12 +784,12 @@ public class AutomaticChiselling : ModSystem
         }
         if (storage == null)
         {
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Load a model first.", "[AutoChisel] Сначала загрузите модель."));
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Load a model first.", "[Auto Chisel 2] Сначала загрузите модель."));
             return;
         }
         if (!placedInWorld && !previewMode)
         {
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Right-click a block to place the model first.", "[AutoChisel] Сначала поставьте модель: нажмите ПКМ по блоку."));
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Right-click a block to place the model first.", "[Auto Chisel 2] Сначала поставьте модель: нажмите ПКМ по блоку."));
             return;
         }
         if (previewMode)
@@ -826,7 +826,7 @@ public class AutomaticChiselling : ModSystem
                 ModelPart part = plan.Part;
                 if (part != null)
                 {
-                    capi.ShowChatMessage("[AutoChisel] " + (part.Blocks == 0
+                    capi.ShowChatMessage("[Auto Chisel 2] " + (part.Blocks == 0
                         ? string.Format(Lang.L("Shared build: part {0} of {1} has no model blocks — the model is too small for that many parts.", "Общая стройка: в части {0} из {1} нет блоков модели — модель слишком мала для стольких частей."), s.SharePart, s.ShareParts)
                         : string.Format(Lang.L("Shared build: part {0} of {1}, layers Y {2}…{3}, {4} blocks.", "Общая стройка: часть {0} из {1}, слои Y {2}…{3}, блоков: {4}."), s.SharePart, s.ShareParts, part.MinY, part.MaxY, part.Blocks)));
                 }
@@ -937,7 +937,7 @@ public class AutomaticChiselling : ModSystem
         ShowPlanProjection(plan);
         if (plan.NonChiselLeftOut > 0)
         {
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.L("{0} non-chisel blocks are not placed (turn on \"Place other blocks\" in the Builder tab).", "{0} нечизлимых блоков не ставятся (включите «Ставить остальные блоки» во вкладке Строитель)."), plan.NonChiselLeftOut));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L("{0} non-chisel blocks are not placed (turn on \"Place other blocks\" in the Builder tab).", "{0} нечизлимых блоков не ставятся (включите «Ставить остальные блоки» во вкладке Строитель)."), plan.NonChiselLeftOut));
         }
         progressHud.ShowChiseling();
         SaveRun(ChiselProgress.StageBuild, 0f);
@@ -1108,7 +1108,7 @@ public class AutomaticChiselling : ModSystem
     private void NothingToChisel()
     {
         OnChiselingCompleted();
-        capi.ShowChatMessage("[AutoChisel] " + Lang.T("Model already complete — nothing to chisel"));
+        capi.ShowChatMessage("[Auto Chisel 2] " + Lang.T("Model already complete — nothing to chisel"));
     }
 
     private readonly JobToken highlightToken = new JobToken();
@@ -1301,7 +1301,7 @@ public class AutomaticChiselling : ModSystem
             HiLightModelDimension(storage.GetDimensionsHighlightList());
             string name = ModelFiles.NameOf(chiselProgress.ModelFileName);
             progressHud.SetWarning("hologram", string.Format(Lang.L("Model \"{0}\" is not finished: Start continues, Stop removes it", "Модель «{0}» не закончена: Старт — продолжить, Стоп — убрать"), name), 50);
-            capi.ShowChatMessage(string.Format(Lang.L("[AutoChisel] Unfinished model: {0} ({1}). Press Start to continue.", "[AutoChisel] Незаконченная модель: {0} ({1}). Нажмите Старт, чтобы продолжить."), name, label));
+            capi.ShowChatMessage(string.Format(Lang.L("[Auto Chisel 2] Unfinished model: {0} ({1}). Press Start to continue.", "[Auto Chisel 2] Незаконченная модель: {0} ({1}). Нажмите Старт, чтобы продолжить."), name, label));
         }
         catch (Exception)
         {
@@ -1728,7 +1728,7 @@ public class AutomaticChiselling : ModSystem
     {
         if (browserDialog == null)
         {
-            capi?.ShowChatMessage(Lang.L("[AutoChisel] The mod window is not ready. Re-enter the world.", "[AutoChisel] Окно мода не готово. Перезайдите в мир."));
+            capi?.ShowChatMessage(Lang.L("[Auto Chisel 2] The mod window is not ready. Re-enter the world.", "[Auto Chisel 2] Окно мода не готово. Перезайдите в мир."));
             capi?.Logger.Warning("[AutoChisel] OnToggleBrowser: browserDialog is null");
             return true;
         }
@@ -1747,7 +1747,7 @@ public class AutomaticChiselling : ModSystem
         catch (Exception ex)
         {
             capi.Logger.Error("[AutoChisel] Browser toggle failed: " + ex);
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Cannot open the window: ", "[AutoChisel] Не удалось открыть окно: ") + ex.Message);
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Cannot open the window: ", "[Auto Chisel 2] Не удалось открыть окно: ") + ex.Message);
         }
         return true;
     }
@@ -1756,7 +1756,7 @@ public class AutomaticChiselling : ModSystem
     {
         if (AnyRunActive)
         {
-            capi.ShowChatMessage(Lang.T("[AutoChisel] Stop chiselling before loading another model."));
+            capi.ShowChatMessage(Lang.T("[Auto Chisel 2] Stop chiselling before loading another model."));
             return;
         }
         {
@@ -1790,7 +1790,7 @@ public class AutomaticChiselling : ModSystem
     {
         if (AnyRunActive)
         {
-            capi.ShowChatMessage(Lang.T("[AutoChisel] Stop chiselling before loading another model."));
+            capi.ShowChatMessage(Lang.T("[Auto Chisel 2] Stop chiselling before loading another model."));
             return;
         }
         int v = loadToken.Next();
@@ -1825,7 +1825,7 @@ public class AutomaticChiselling : ModSystem
             }
             if (loaded == null || loaded.GetBlockCount() == 0)
             {
-                capi.ShowChatMessage(string.Format(Lang.L("[AutoChisel] Model '{0}' is empty or failed to load.", "[AutoChisel] Модель «{0}» пустая или не загрузилась."), filename));
+                capi.ShowChatMessage(string.Format(Lang.L("[Auto Chisel 2] Model '{0}' is empty or failed to load.", "[Auto Chisel 2] Модель «{0}» пустая или не загрузилась."), filename));
                 return;
             }
             ApplyLoadedModel(loaded, null);
@@ -1834,7 +1834,7 @@ public class AutomaticChiselling : ModSystem
             StopLoadProgress(progress);
             if (loadToken.IsCurrent(v))
             {
-                capi.ShowChatMessage(Lang.L("[AutoChisel] Error loading model: ", "[AutoChisel] Ошибка загрузки модели: ") + ex.Message);
+                capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Error loading model: ", "[Auto Chisel 2] Ошибка загрузки модели: ") + ex.Message);
             }
         });
     }
@@ -1909,7 +1909,7 @@ public class AutomaticChiselling : ModSystem
             {
                 loadChatShown = pct - pct % step;
                 loadChatMs = now;
-                capi.ShowChatMessage((label != null) ? ("[AutoChisel] " + label + ": " + loadChatShown + "%") : string.Format(Lang.T("[AutoChisel] Loading model: {0}%"), loadChatShown));
+                capi.ShowChatMessage((label != null) ? ("[Auto Chisel 2] " + label + ": " + loadChatShown + "%") : string.Format(Lang.T("[Auto Chisel 2] Loading model: {0}%"), loadChatShown));
             }
         }
         if (hologramProgressShown)
@@ -2259,7 +2259,7 @@ public class AutomaticChiselling : ModSystem
         MemoryRelease.Request(capi);
         if (num > 0)
         {
-            capi.ShowChatMessage(string.Format(Lang.L("[AutoChisel] {0} block position(s) had no block to chisel and were skipped. Fill the model footprint with the base block, then run again.", "[AutoChisel] Пропущено позиций без блока: {0}. Заполните место модели основным блоком и запустите снова."), num));
+            capi.ShowChatMessage(string.Format(Lang.L("[Auto Chisel 2] {0} block position(s) had no block to chisel and were skipped. Fill the model footprint with the base block, then run again.", "[Auto Chisel 2] Пропущено позиций без блока: {0}. Заполните место модели основным блоком и запустите снова."), num));
         }
     }
 

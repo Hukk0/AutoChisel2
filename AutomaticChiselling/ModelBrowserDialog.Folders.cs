@@ -589,7 +589,7 @@ public partial class ModelBrowserDialog
             }
             catch (Exception ex)
             {
-                capi.ShowChatMessage("[AutoChisel] " + Lang.L("Can't create the folder: ", "Не удалось создать папку: ") + ex.Message);
+                capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("Can't create the folder: ", "Не удалось создать папку: ") + ex.Message);
                 return;
             }
             if (moveHere != null)
@@ -678,7 +678,7 @@ public partial class ModelBrowserDialog
         }
         if (ModelFiles.Exists(newName))
         {
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.L("\"{0}\" already has a model named \"{1}\".", "В «{0}» уже есть модель «{1}»."), FolderDisplay(folderRel), ModelFiles.LeafOf(name)));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L("\"{0}\" already has a model named \"{1}\".", "В «{0}» уже есть модель «{1}»."), FolderDisplay(folderRel), ModelFiles.LeafOf(name)));
             return;
         }
         try
@@ -696,12 +696,12 @@ public partial class ModelBrowserDialog
             }
             FollowModelRename(allModels.FirstOrDefault(x => x.FileName == name), name, newName);
             SavePersistedMappings();
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.L("Moved {0} to {1}.", "{0} перемещена в {1}."), ModelFiles.LeafOf(name), FolderDisplay(folderRel)));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L("Moved {0} to {1}.", "{0} перемещена в {1}."), ModelFiles.LeafOf(name), FolderDisplay(folderRel)));
         }
         catch (Exception ex)
         {
             capi.Logger.Warning("[AutoChisel] Move failed for " + name + ": " + ex.Message);
-            capi.ShowChatMessage("[AutoChisel] " + Lang.L("Move failed: ", "Не удалось переместить: ") + ex.Message);
+            capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("Move failed: ", "Не удалось переместить: ") + ex.Message);
         }
     }
 
@@ -721,7 +721,7 @@ public partial class ModelBrowserDialog
             bool caseOnly = string.Equals(name, f.Name, StringComparison.OrdinalIgnoreCase);
             if (!caseOnly && (Directory.Exists(to) || File.Exists(to)))
             {
-                capi.ShowChatMessage("[AutoChisel] " + string.Format(Lang.L("A folder named \"{0}\" already exists.", "Папка «{0}» уже есть."), name));
+                capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L("A folder named \"{0}\" already exists.", "Папка «{0}» уже есть."), name));
                 return;
             }
             try
@@ -747,7 +747,7 @@ public partial class ModelBrowserDialog
             catch (Exception ex)
             {
                 capi.Logger.Warning("[AutoChisel] Folder rename failed for " + f.RelPath + ": " + ex.Message);
-                capi.ShowChatMessage("[AutoChisel] " + Lang.L("Can't rename the folder: ", "Не удалось переименовать папку: ") + ex.Message);
+                capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("Can't rename the folder: ", "Не удалось переименовать папку: ") + ex.Message);
             }
             NotifyModelSaved();
             SetupDialog();
@@ -819,12 +819,12 @@ public partial class ModelBrowserDialog
                 OriginalMaterials.Remove(n);
             }
             SavePersistedMappings();
-            capi.ShowChatMessage("[AutoChisel] " + string.Format(recycled ? Lang.L("Folder {0} moved to the recycle bin.", "Папка {0} перемещена в корзину.") : Lang.L("Folder {0} deleted.", "Папка {0} удалена."), f.Name));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(recycled ? Lang.L("Folder {0} moved to the recycle bin.", "Папка {0} перемещена в корзину.") : Lang.L("Folder {0} deleted.", "Папка {0} удалена."), f.Name));
         }
         catch (Exception ex)
         {
             capi.Logger.Warning("[AutoChisel] Folder delete failed for " + f.RelPath + ": " + ex.Message);
-            capi.ShowChatMessage("[AutoChisel] " + Lang.L("Can't delete the folder: ", "Не удалось удалить папку: ") + ex.Message);
+            capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("Can't delete the folder: ", "Не удалось удалить папку: ") + ex.Message);
         }
         NotifyModelSaved();
         SetupDialog();

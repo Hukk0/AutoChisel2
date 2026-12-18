@@ -257,7 +257,7 @@ public sealed class ChiselRepair
     {
         if (paused && !quiet)
         {
-            capi.ShowChatMessage("[AutoChisel] " + Lang.L("Chisel is fine — chiselling continues.", "С зубилом всё в порядке — чизл продолжается."));
+            capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("Chisel is fine — chiselling continues.", "С зубилом всё в порядке — чизл продолжается."));
         }
         paused = false;
         if (!quiet)
@@ -284,7 +284,7 @@ public sealed class ChiselRepair
         string then = pausing
             ? Lang.L(" — chiselling paused so the chisel doesn't break. Fix it and chiselling goes on by itself.", " — чизл на паузе, чтобы зубило не сломалось. Исправьте, и чизл продолжится сам.")
             : Lang.L(" — chisel repair skipped.", " — починка зубила пропущена.");
-        capi.ShowChatMessage("[AutoChisel] " + what + then);
+        capi.ShowChatMessage("[Auto Chisel 2] " + what + then);
     }
 
     private enum Outcome { Crafted, NoClay, Busy, Failed, Worn }

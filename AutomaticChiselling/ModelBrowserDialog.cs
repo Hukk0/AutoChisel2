@@ -2034,7 +2034,7 @@ public partial class ModelBrowserDialog : GuiDialog
         }
         catch (Exception ex)
         {
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Couldn't open the folder: ", "[AutoChisel] Не удалось открыть папку: ") + ex.Message);
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Couldn't open the folder: ", "[Auto Chisel 2] Не удалось открыть папку: ") + ex.Message);
         }
     }
 
@@ -2048,7 +2048,7 @@ public partial class ModelBrowserDialog : GuiDialog
         }
         catch (Exception ex)
         {
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Copy failed: ", "[AutoChisel] Не удалось скопировать: ") + ex.Message);
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Copy failed: ", "[Auto Chisel 2] Не удалось скопировать: ") + ex.Message);
         }
     }
 
@@ -2467,7 +2467,7 @@ public partial class ModelBrowserDialog : GuiDialog
             // The same pick as everywhere else (mode from the main settings).
             if (!BlockColorPicker.AutoPickFromPalette(capi, mapping, indices, shape.Palette, pal))
             {
-                capi.ShowChatMessage("[AutoChisel] " + Lang.L("The palette has no blocks that can be chiselled here.", "В палитре нет блоков, которые здесь можно чизлить."));
+                capi.ShowChatMessage("[Auto Chisel 2] " + Lang.L("The palette has no blocks that can be chiselled here.", "В палитре нет блоков, которые здесь можно чизлить."));
             }
             importPickedMapping = mapping.IsEmpty ? null : mapping;
         }
@@ -2741,7 +2741,7 @@ public partial class ModelBrowserDialog : GuiDialog
         {
             if (importReleased)
             {
-                capi.ShowChatMessage("[AutoChisel] " + ImportStatusText);
+                capi.ShowChatMessage("[Auto Chisel 2] " + ImportStatusText);
                 return;
             }
             RebuildImportPreviewIfNeeded();
@@ -2799,7 +2799,7 @@ public partial class ModelBrowserDialog : GuiDialog
         {
             importSaving = false;
             importStatus = Lang.Concat(() => SaveFailedText, Lang.Live(ex.Message, null));
-            capi.ShowChatMessage("[AutoChisel] " + SaveFailedText + ex.Message);
+            capi.ShowChatMessage("[Auto Chisel 2] " + SaveFailedText + ex.Message);
             SetupDialog();
             ReleaseIfClosed();
         });
@@ -2825,7 +2825,7 @@ public partial class ModelBrowserDialog : GuiDialog
             ? Lang.Live("Saved: {0} (with {1} pre-mapped materials). Open the Models tab to load it.", "Сохранено: {0} (материалов назначено заранее: {1}). Откройте вкладку «Модели», чтобы загрузить.", file, picked.AssignedCount)
             : Lang.Live("Saved: {0}. Open the Models tab to load it.", "Сохранено: {0}. Откройте вкладку «Модели», чтобы загрузить.", file);
         if (showStatus) importStatus = status;
-        capi.ShowChatMessage("[AutoChisel] " + status());
+        capi.ShowChatMessage("[Auto Chisel 2] " + status());
         if (IsOpened()) SetupDialog();
     }
 
@@ -3144,7 +3144,7 @@ public partial class ModelBrowserDialog : GuiDialog
     {
         num += AddRowLabel(container, Lang.L("Block match", "Подбор блоков"), X, num, ctrlX, head, X + TextWidth);
         bool wizzMatch = s.ColorMatch == ColorMatchMode.ChiselWizard;
-        string matchName = wizzMatch ? "Chisel Wizard" : "AutoChisel";
+        string matchName = wizzMatch ? "Chisel Wizard" : "Auto Chisel 2";
         container.Add(new FixedSizeTextButton(capi, matchName, CairoFont.ButtonText(), CairoFont.ButtonPressedText(), delegate
         {
             s.ColorMatch = (s.ColorMatch == ColorMatchMode.ChiselWizard) ? ColorMatchMode.AutoChisel : ColorMatchMode.ChiselWizard;
@@ -3156,7 +3156,7 @@ public partial class ModelBrowserDialog : GuiDialog
         num += CtrlH + 8.0;
         num += AddWrapped(container, wizzMatch
             ? Lang.L("Chisel Wizard: its block search, its block colour (one pixel of the texture) and its RGB distance. The same blocks as Chisel Wizard picks.", "Chisel Wizard: его поиск блоков, его цвет блока (один пиксель текстуры) и его RGB-расстояние. Те же блоки, что выбирает Chisel Wizard.")
-            : Lang.L("AutoChisel: the closest block by the colour a chiselled face really shows, measured the way the eye sees it (Lab). Closer colours, a few less different blocks.", "AutoChisel: ближайший блок по цвету, который реально виден на чизленной грани, с расстоянием как видит глаз (Lab). Цвета точнее, разных блоков чуть меньше."), X, num, TextWidth, note) + 4.0;
+            : Lang.L("Auto Chisel 2: the closest block by the colour a chiselled face really shows, measured the way the eye sees it (Lab). Closer colours, a few less different blocks.", "Auto Chisel 2: ближайший блок по цвету, который реально виден на чизленной грани, с расстоянием как видит глаз (Lab). Цвета точнее, разных блоков чуть меньше."), X, num, TextWidth, note) + 4.0;
         num += AddWrapped(container, Lang.L("Used everywhere: palettes in the Colours tab, inventory pick, pixel art, mesh import and schematic conversion.", "Работает везде: палитры во вкладке цветов, подбор из инвентаря, пиксель-арт, импорт мэша и конвертер схематик."), X, num, TextWidth, note) + 22.0;
     }
 
@@ -3561,7 +3561,7 @@ public partial class ModelBrowserDialog : GuiDialog
         {
             baseName = System.IO.Path.GetFileNameWithoutExtension(imgName);
         }
-        capi.ShowChatMessage(Lang.T("[AutoChisel] Generating, please wait…"));
+        capi.ShowChatMessage(Lang.T("[Auto Chisel 2] Generating, please wait…"));
         if (reuse == null)
         {
             PrepareGenerator(currentGen, paramsCopy);
@@ -3608,12 +3608,12 @@ public partial class ModelBrowserDialog : GuiDialog
             }
             if (res.Error != null)
             {
-                capi.ShowChatMessage("[AutoChisel] " + res.Error);
+                capi.ShowChatMessage("[Auto Chisel 2] " + res.Error);
                 return;
             }
             if (res.SaveError != null)
             {
-                capi.ShowChatMessage("[AutoChisel] " + SaveFailedText + res.SaveError);
+                capi.ShowChatMessage("[Auto Chisel 2] " + SaveFailedText + res.SaveError);
                 return;
             }
             string fileName = res.FileName;
@@ -3639,7 +3639,7 @@ public partial class ModelBrowserDialog : GuiDialog
                     state.Gpu = null;
                     needsRecompose = true;
                 }
-                capi.ShowChatMessage("[AutoChisel] " + (pickedMapping == null
+                capi.ShowChatMessage("[Auto Chisel 2] " + (pickedMapping == null
                     ? string.Format(Lang.L("Saved model: {0}", "Модель сохранена: {0}"), fileName)
                     : string.Format(Lang.L("Saved model: {0} (with {1} pre-mapped materials)", "Модель сохранена: {0} (материалов назначено заранее: {1})"), fileName, pickedMapping.AssignedCount)));
                 if (saveAndLoad && res.Storage != null)
@@ -3654,7 +3654,7 @@ public partial class ModelBrowserDialog : GuiDialog
         {
             genBusy = false;
             ReleaseIfClosed();
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Generator error: ", "[AutoChisel] Ошибка генератора: ") + ex2.Message);
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Generator error: ", "[Auto Chisel 2] Ошибка генератора: ") + ex2.Message);
         });
     }
 
@@ -3787,12 +3787,12 @@ public partial class ModelBrowserDialog : GuiDialog
             }
             ChiselConveyor.DeleteProgressFile(fileName);
             OriginalMaterials.Remove(fileName);
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Deleted: ", "[AutoChisel] Удалено: ") + fileName + modelInfo.Extension);
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Deleted: ", "[Auto Chisel 2] Удалено: ") + fileName + modelInfo.Extension);
         }
         catch (Exception ex)
         {
             capi.Logger.Warning("[AutoChisel] Delete failed for " + fileName + ": " + ex.Message);
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Delete failed: ", "[AutoChisel] Не удалось удалить: ") + ex.Message);
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Delete failed: ", "[Auto Chisel 2] Не удалось удалить: ") + ex.Message);
         }
         NotifyModelSaved();
         SetupDialog();
@@ -3849,7 +3849,7 @@ public partial class ModelBrowserDialog : GuiDialog
             bool flag = !string.Equals(text, oldName, StringComparison.Ordinal) && string.Equals(text, oldName, StringComparison.OrdinalIgnoreCase);
             if (!flag && ModelFiles.Exists(text))
             {
-                capi.ShowChatMessage(string.Format(Lang.L("[AutoChisel] A model named \"{0}\" already exists — pick another name.", "[AutoChisel] Модель «{0}» уже есть — выберите другое имя."), text));
+                capi.ShowChatMessage(string.Format(Lang.L("[Auto Chisel 2] A model named \"{0}\" already exists — pick another name.", "[Auto Chisel 2] Модель «{0}» уже есть — выберите другое имя."), text));
                 return;
             }
             if (flag)
@@ -3866,12 +3866,12 @@ public partial class ModelBrowserDialog : GuiDialog
             ModelMaterials.Rename(oldName, text);
             ChiselConveyor.RenameProgressFile(oldName, text);
             OnModelRenamed?.Invoke(oldName, text);
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Renamed: ", "[AutoChisel] Переименовано: ") + $"{oldName}{ext} → {text}{ext}");
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Renamed: ", "[Auto Chisel 2] Переименовано: ") + $"{oldName}{ext} → {text}{ext}");
         }
         catch (Exception ex)
         {
             capi.Logger.Warning("[AutoChisel] Rename failed for " + oldName + ": " + ex.Message);
-            capi.ShowChatMessage(Lang.L("[AutoChisel] Rename failed: ", "[AutoChisel] Не удалось переименовать: ") + ex.Message);
+            capi.ShowChatMessage(Lang.L("[Auto Chisel 2] Rename failed: ", "[Auto Chisel 2] Не удалось переименовать: ") + ex.Message);
         }
         NotifyModelSaved();
         SetupDialog();
