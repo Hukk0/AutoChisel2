@@ -48,7 +48,7 @@ public class ModSettings
     public int PlaceRate(bool singlePlayer) => Math.Max(1, singlePlayer ? PlacePerSecondSP : ServerSpeedUnlocked ? UnlockedPlaceMP : PlacePerSecondMP);
 
     /// <summary>Chisel packets sent per second.</summary>
-    public int ChiselOpsPerSecondSP { get; set; } = 640;
+    public int ChiselOpsPerSecondSP { get; set; } = 1000;
 
     public int ChiselOpsPerSecondMP { get; set; } = SafeChiselOpsMP;
 
@@ -179,7 +179,7 @@ public class ModSettings
     public const int MaxShareParts = 16;
 
     /// <summary>Blocks per second the builder places.</summary>
-    public int PlacePerSecondSP { get; set; } = 40;
+    public int PlacePerSecondSP { get; set; } = 1000;
 
     public int PlacePerSecondMP { get; set; } = SafePlaceMP;
 
