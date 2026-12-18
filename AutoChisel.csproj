@@ -21,7 +21,7 @@
     <ModFolder>$(APPDATA)\VintagestoryData\Mods\Auto_Chisel_2</ModFolder>
     <ModZipStage>$(BaseIntermediateOutputPath)modzip\</ModZipStage>
   </PropertyGroup>
-  <!-- modinfo.json and modicon.png live next to this file; the build copies them into the mod folder. The archive is
+  <!-- modinfo.json, modicon.png and LICENSE live next to this file; the build copies them into the mod folder. The archive is
        named after the version in modinfo.json (Auto_Chisel_2-1.0.0.zip): bump the version there only. -->
   <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)\modinfo.json')">
     <ModVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\modinfo.json')), '"version"\s*:\s*"([^"]+)"').Groups[1].Value)</ModVersion>
@@ -32,17 +32,17 @@
   </PropertyGroup>
   <Target Name="PostBuildCopy" AfterTargets="Build">
     <Copy
-      SourceFiles="$(OutputPath)$(AssemblyName).dll;modinfo.json;modicon.png"
+      SourceFiles="$(OutputPath)$(AssemblyName).dll;modinfo.json;modicon.png;LICENSE"
       DestinationFolder="$(ModFolder)"
       SkipUnchangedFiles="false" />
   </Target>
   <!-- After the copy: pack the mod into $(ModFolder)\$(ModZipName) (fresh dll/pdb/deps.json from the build,
-       modinfo.json and modicon.png from the mod folder), ready to upload. -->
+       modinfo.json, modicon.png and LICENSE), ready to upload. -->
   <Target Name="PackModZip" AfterTargets="PostBuildCopy">
     <RemoveDir Directories="$(ModZipStage)" />
     <ItemGroup>
       <ModZipFile Include="$(OutputPath)$(AssemblyName).dll;$(OutputPath)$(AssemblyName).pdb;$(OutputPath)$(AssemblyName).deps.json" />
-      <ModZipFile Include="modinfo.json;modicon.png" />
+      <ModZipFile Include="modinfo.json;modicon.png;LICENSE" />
     </ItemGroup>
     <Copy SourceFiles="@(ModZipFile)" DestinationFolder="$(ModZipStage)" Condition="Exists('%(FullPath)')" />
     <ZipDirectory SourceDirectory="$(ModZipStage)" DestinationFile="$(ModFolder)\$(ModZipName)" Overwrite="true" />
