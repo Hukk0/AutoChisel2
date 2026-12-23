@@ -101,6 +101,15 @@ public class ModSettings
 
     public bool AutoLoadPreviews { get; set; } = true;
 
+    /// <summary>Another online catalog of models: an https address, or a folder on this computer (null = the mod's own catalog).</summary>
+    public string CatalogUrl { get; set; }
+
+    /// <summary>Another service that takes models for the catalog (null = the mod's own).</summary>
+    public string CatalogUploadUrl { get; set; }
+
+    /// <summary>The author's name last used when a model was published (null = the player's name is offered).</summary>
+    public string PublishAuthor { get; set; }
+
     /// <summary>How colours find their blocks in every tool (palettes, inventory, pixel art, mesh import, schematics).</summary>
     public ColorMatchMode ColorMatch { get; set; } = ColorMatchMode.AutoChisel;
 

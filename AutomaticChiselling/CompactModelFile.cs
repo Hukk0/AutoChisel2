@@ -31,7 +31,7 @@ namespace AutomaticChiselling;
 ///   table    one entry per group: offset, compressed size, raw size, first cell, cell count, hash of the raw bytes
 ///   groups   compressed runs of cells
 ///   extras   sections: tag, length, payload ("MATS" materials, "ORIG" original materials, "RULE" material
-///            rules; a tag this version does not know is skipped)
+///            rules, "CTLG" id in the online catalog; a tag this version does not know is skipped)
 ///   tail     where the extras start (8 bytes), their checksum (4), "CHSX" (4)
 /// The extras come after the voxels so that changing the materials rewrites only the end of the file. A file
 /// without a valid tail (an .acm, or one whose tail was cut) is a model without materials.
@@ -60,6 +60,8 @@ public static class CompactModelFile
 	private const uint SectionOriginal = 0x4749524F; // "ORIG"
 
 	private const uint SectionRules = 0x454C5552; // "RULE"
+
+	private const uint SectionCatalog = 0x474C5443; // "CTLG"
 
 	/// <summary>Extras larger than this are taken for damage.</summary>
 	private const int MaxExtrasBytes = 16 << 20;
@@ -931,6 +933,10 @@ public static class CompactModelFile
 			{
 				Section(ms, SectionRules, w => PutRules(w, extras.Rules));
 			}
+			if (!string.IsNullOrEmpty(extras.CatalogId))
+			{
+				Section(ms, SectionCatalog, w => w.Write(extras.CatalogId));
+			}
 		}
 		return ms.ToArray();
 	}
@@ -1043,6 +1049,9 @@ public static class CompactModelFile
 					break;
 				case SectionRules:
 					extras.Rules = GetRules(r);
+					break;
+				case SectionCatalog:
+					extras.CatalogId = r.ReadString();
 					break;
 				}
 			}

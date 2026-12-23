@@ -17,7 +17,10 @@ public sealed class ModelExtras
     /// <summary>Per material: switched off or replaced by another block.</summary>
     public MaterialRuleSet Rules;
 
-    public bool IsEmpty => (Current == null || Current.IsEmpty) && (Original == null || Original.IsEmpty) && (Rules == null || Rules.IsEmpty);
+    /// <summary>Id in the online catalog of a model downloaded from there, else null.</summary>
+    public string CatalogId;
+
+    public bool IsEmpty => (Current == null || Current.IsEmpty) && (Original == null || Original.IsEmpty) && (Rules == null || Rules.IsEmpty) && string.IsNullOrEmpty(CatalogId);
 
     public ModelExtras Clone()
     {
@@ -25,7 +28,8 @@ public sealed class ModelExtras
         {
             Current = Current?.Clone(),
             Original = Original?.Clone(),
-            Rules = Rules?.Clone()
+            Rules = Rules?.Clone(),
+            CatalogId = CatalogId
         };
     }
 }
@@ -90,6 +94,15 @@ public static class ModelMaterials
         lock (sync)
         {
             return string.IsNullOrEmpty(name) ? null : EntryOf(name).Extras.Rules;
+        }
+    }
+
+    /// <summary>The model's id in the online catalog, or null when it did not come from there.</summary>
+    public static string GetCatalogId(string name)
+    {
+        lock (sync)
+        {
+            return string.IsNullOrEmpty(name) ? null : EntryOf(name).Extras.CatalogId;
         }
     }
 

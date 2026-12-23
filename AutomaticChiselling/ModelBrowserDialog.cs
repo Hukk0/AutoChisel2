@@ -456,6 +456,7 @@ public partial class ModelBrowserDialog : GuiDialog
 
     private void ResetGeneratorParams()
     {
+        generatorDeleteArmed = null;
         generatorParams.Clear();
         IShapeGenerator currentGen = CurrentGen;
         ActivePreview.ParametersFor = PresetKey(currentGen);
@@ -1100,11 +1101,12 @@ public partial class ModelBrowserDialog : GuiDialog
         insetClipBounds = elementBounds2.ForkContainingChild(GuiStyle.HalfPadding, GuiStyle.HalfPadding, GuiStyle.HalfPadding, GuiStyle.HalfPadding);
         ElementBounds bounds2 = elementBounds2.ForkContainingChild(GuiStyle.HalfPadding, GuiStyle.HalfPadding, GuiStyle.HalfPadding, GuiStyle.HalfPadding);
         // Models tab inside a subfolder: a bar pinned to the top of the inset (back, path), the list scrolls below it.
-        double headerH = ModelsHeaderHeight;
+        // The Catalog tab has its search line there.
+        double headerH = (currentTab == TAB_CATALOG) ? CatalogHeaderH : ModelsHeaderHeight;
         ElementBounds modelsHeaderBounds = ElementBounds.Fixed(0.0, num, 820.0, Math.Max(1.0, headerH));
         ElementBounds modelsListBounds = ElementBounds.Fixed(0.0, num + headerH, 820.0, 550.0 - headerH);
         ElementBounds modelsBarBounds = modelsListBounds.RightCopy().WithFixedWidth(20.0);
-        if (currentTab == 0 && headerH > 0.0)
+        if ((currentTab == 0 || currentTab == TAB_CATALOG) && headerH > 0.0)
         {
             insetClipBounds = modelsListBounds.ForkContainingChild(GuiStyle.HalfPadding, 0.0, GuiStyle.HalfPadding, GuiStyle.HalfPadding);
             bounds2 = modelsListBounds.ForkContainingChild(GuiStyle.HalfPadding, 0.0, GuiStyle.HalfPadding, GuiStyle.HalfPadding);
@@ -1114,14 +1116,14 @@ public partial class ModelBrowserDialog : GuiDialog
         double pad = GuiStyle.ElementToDialogPadding;
         double tabH = 26.0;
         double tabGap = 6.0;
-        // Seven tabs, then square folder and settings buttons. The row spans the content and the
+        // Seven tabs, then square catalog, folder and settings buttons. The row spans the content and the
         // scrollbar column, so the settings button's right edge is the scrollbar's right edge.
         const double rowW = 840.0;
         double tabY = ((GuiStyle.TitleBarHeight - pad) + num) / 2.0 - tabH / 2.0;
         // Each tab is as wide as its label in bold (the open tab is drawn bold) plus padding, and the space left
         // over is shared equally, so a long translation ("Импорт меша") never touches its neighbours.
         string[] tabLabels = { Lang.T("Models"), Lang.T("Generators"), Lang.T("Import Mesh"), Lang.T("Pixel Art"), Lang.T("Copy"), Lang.L("Builder", "Строитель"), Lang.L("Converter", "Конвертер") };
-        double tabsAvail = rowW - 2.0 * tabH - 8.0 * tabGap;
+        double tabsAvail = rowW - 3.0 * tabH - 9.0 * tabGap;
         CairoFont tabFont = CairoFont.SmallButtonText(EnumButtonStyle.Normal);
         double[] tabWs = tabLabels.Select(t => TextW(tabFont, t) + 20.0).ToArray();
         double tabsSum = tabWs.Sum();
@@ -1143,11 +1145,13 @@ public partial class ModelBrowserDialog : GuiDialog
         ElementBounds bounds8 = tabBounds[4];
         ElementBounds boundsBuilder = tabBounds[5];
         ElementBounds bounds9 = tabBounds[6];
+        ElementBounds boundsCatalog = ElementBounds.Fixed(rowW - 3.0 * tabH - 2.0 * tabGap, tabY, tabH, tabH);
+        ElementBounds boundsCatalogIcon = ElementBounds.Fixed(rowW - 3.0 * tabH - 2.0 * tabGap + 3.0, tabY + 3.0, tabH - 6.0, tabH - 6.0);
         ElementBounds boundsFolder = ElementBounds.Fixed(rowW - 2.0 * tabH - tabGap, tabY, tabH, tabH);
         ElementBounds boundsFolderIcon = ElementBounds.Fixed(rowW - 2.0 * tabH - tabGap + 3.0, tabY + 3.0, tabH - 6.0, tabH - 6.0);
         ElementBounds boundsSettings = ElementBounds.Fixed(rowW - tabH, tabY, tabH, tabH);
         ElementBounds boundsSettingsIcon = ElementBounds.Fixed(rowW - tabH + 3.0, tabY + 3.0, tabH - 6.0, tabH - 6.0);
-        ElementBounds bounds3 = ElementBounds.Fill.WithFixedPadding(GuiStyle.ElementToDialogPadding).WithSizing(ElementSizing.FitToChildren).WithChildren(elementBounds, elementBounds2, elementBounds3, bounds4, bounds5, bounds6, bounds7, bounds8, boundsBuilder, bounds9, boundsFolder, boundsFolderIcon, boundsSettings, boundsSettingsIcon, modelsHeaderBounds, modelsListBounds, modelsBarBounds);
+        ElementBounds bounds3 = ElementBounds.Fill.WithFixedPadding(GuiStyle.ElementToDialogPadding).WithSizing(ElementSizing.FitToChildren).WithChildren(elementBounds, elementBounds2, elementBounds3, bounds4, boundsCatalog, boundsCatalogIcon, bounds5, bounds6, bounds7, bounds8, boundsBuilder, bounds9, boundsFolder, boundsFolderIcon, boundsSettings, boundsSettingsIcon, modelsHeaderBounds, modelsListBounds, modelsBarBounds);
         bool sameTab = currentTab == lastComposedTab;
         lastComposedTab = currentTab;
         GuiComposer guiComposer = capi.Gui.CreateCompo("modelbrowser", bounds).AddShadedDialogBG(bounds3).AddDialogTitleBar("Auto Chisel 2", delegate
@@ -1191,6 +1195,7 @@ public partial class ModelBrowserDialog : GuiDialog
             SwitchTab(TAB_CONVERT);
             return true;
         }, bounds9, (currentTab == TAB_CONVERT) ? EnumButtonStyle.Normal : EnumButtonStyle.Small, "tabConvert");
+        AddCatalogButton(guiComposer, boundsCatalog, boundsCatalogIcon);
         AddFolderButton(guiComposer, boundsFolder, boundsFolderIcon);
         AddSettingsTabButton(guiComposer, boundsSettings, boundsSettingsIcon);
         guiComposer.AddInset(elementBounds2, 3);
@@ -1225,9 +1230,18 @@ public partial class ModelBrowserDialog : GuiDialog
                 rowsStartYOffset = fixedY2;
                 if (emptyHere)
                 {
-                    ElementBounds bounds10 = ElementBounds.Fixed(0.0, fixedY2, ModelRowW, 140.0);
                     string emptyText = (currentFolder.Length == 0) ? Lang.L("No models found.", "Модели не найдены.") : Lang.L("This folder is empty.", "В этой папке нет моделей.");
-                    container.Add(new GuiElementStaticText(capi, emptyText, EnumTextOrientation.Center, bounds10, CairoFont.WhiteSmallText()));
+                    // In the middle of the frame, the button of the catalog under the text.
+                    CairoFont emptyFont = CairoFont.WhiteSmallText();
+                    bool withCatalog = currentFolder.Length == 0;
+                    double emptyTextH = TextH(emptyFont, emptyText, ModelRowW);
+                    double emptyY = MiddleOf(headerH, emptyTextH + (withCatalog ? 12.0 + 32.0 : 0.0));
+                    container.Add(new GuiElementStaticText(capi, emptyText, EnumTextOrientation.Center, ElementBounds.Fixed(0.0, emptyY, ModelRowW, emptyTextH + 2.0), emptyFont));
+                    if (withCatalog)
+                    {
+                        double catalogW = CatalogButtonW();
+                        AddOpenCatalogButton(container, (ModelRowW - catalogW) / 2.0, emptyY + emptyTextH + 12.0, catalogW, ofGenerators: false);
+                    }
                 }
             }
             else
@@ -1291,6 +1305,11 @@ public partial class ModelBrowserDialog : GuiDialog
             {
                 OnNewScrollbarValue(0f);
             }
+            return;
+        }
+        if (currentTab == TAB_CATALOG)
+        {
+            ComposeCatalogTab(guiComposer, modelsHeaderBounds, insetClipBounds, bounds2, modelsBarBounds, sameTab);
             return;
         }
         if (currentTab == 3)
@@ -1648,34 +1667,36 @@ public partial class ModelBrowserDialog : GuiDialog
                 SetupDialog();
                 return true;
             }, ElementBounds.Fixed(TabLeft, y, 32.0, 28.0), EnumButtonStyle.Small));
-            // < name > save reset, over the whole settings column.
-            AddGeneratorChoiceBox(area, TabLeft + 36.0, y, 302.0);
+            // < name > save reset share, over the whole settings column. The generators of the mod have no "share"; the rest
+            // keeps its place then: an arrow that moved would put another button under the mouse.
+            AddGeneratorChoiceBox(area, TabLeft + 36.0, y, 266.0);
             CairoFont titleFont2 = CairoFont.WhiteSmallishText().WithWeight(FontWeight.Bold);
-            titleFont2 = ChoiceFontFor(titleFont2, currentGen.DisplayName ?? currentGen.Name, 266.0);
-            string genTitle = Ellipsize(titleFont2, currentGen.DisplayName ?? currentGen.Name, 266.0);
-            area.Add(new GuiElementStaticText(capi, genTitle, EnumTextOrientation.Center, ChoiceTextBounds(titleFont2, genTitle, TabLeft + 36.0, y, 302.0), titleFont2));
+            titleFont2 = ChoiceFontFor(titleFont2, currentGen.DisplayName ?? currentGen.Name, 230.0);
+            string genTitle = Ellipsize(titleFont2, currentGen.DisplayName ?? currentGen.Name, 230.0);
+            area.Add(new GuiElementStaticText(capi, genTitle, EnumTextOrientation.Center, ChoiceTextBounds(titleFont2, genTitle, TabLeft + 36.0, y, 266.0), titleFont2));
             area.Add(new FixedSizeTextButton(capi, ">", CairoFont.ButtonText(), CairoFont.ButtonPressedText(), delegate
             {
                 selectedGenerator = Wrap(selectedGenerator + 1);
                 ResetGeneratorParams();
                 SetupDialog();
                 return true;
-            }, ElementBounds.Fixed(TabLeft + 342.0, y, 32.0, 28.0), EnumButtonStyle.Small));
+            }, ElementBounds.Fixed(TabLeft + 306.0, y, 32.0, 28.0), EnumButtonStyle.Small));
         }
         // Save this generator's settings (applied next time it is opened) / back to its defaults.
         // Pixel art needs neither: it remembers its settings by itself (see AutoSavePixelArtSettings).
         if (currentTab != TAB_PIXELART)
         {
-            AddGenIconButton(area, TabColRight - 68.0, y, DrawSaveIcon, GeneratorPresetMatches, delegate
+            AddGenIconButton(area, TabColRight - 104.0, y, DrawSaveIcon, GeneratorPresetMatches, delegate
             {
                 SaveGeneratorPreset();
                 SetupDialog();
             });
-            AddGenIconButton(area, TabColRight - 32.0, y, DrawResetIcon, () => false, delegate
+            AddGenIconButton(area, TabColRight - 68.0, y, DrawResetIcon, () => false, delegate
             {
                 ResetGeneratorToDefaults();
                 SetupDialog();
             });
+            AddGeneratorSharing(area, currentGen, TabColRight - 32.0, y);
         }
         bool isPixelArt = currentTab == TAB_PIXELART;
         y += isPixelArt ? 26.0 : 40.0;
@@ -2023,7 +2044,25 @@ public partial class ModelBrowserDialog : GuiDialog
             CopyGeneratorPrompt();
             return true;
         }, ElementBounds.Fixed(num2 + Pad, num3, InnerW, 32.0)));
-        y += box2H;
+        y += box2H + PreviewGap;
+        // Somebody may have made it already.
+        string readyText = Lang.L("Download a generator another player has shared, or share your own: the arrow pointing up in the row of the floppy disk.", "Скачайте генератор, которым поделился другой игрок, или поделитесь своим: значок со стрелкой вверх в ряду с дискеткой.");
+        double readyTextH = TextH(aiNote, readyText, InnerW);
+        double readyH = TextY + readyTextH + 12.0 + BtnH + Pad;
+        area.Add(new GuiElementCustomDraw(capi, ElementBounds.Fixed(num2, y, 520.0, readyH), delegate (Context ctx, ImageSurface s, ElementBounds b)
+        {
+            ctx.SetSourceRGBA(0.18, 0.18, 0.2, 0.7);
+            RoundRect(ctx, b.drawX, b.drawY, b.InnerWidth, b.InnerHeight, 3.0);
+            ctx.Fill();
+        }));
+        area.Add(new GuiElementStaticText(capi, Lang.L("Ready-made generators", "Готовые генераторы"), EnumTextOrientation.Center, ElementBounds.Fixed(num2, y + 12.0, 520.0, 26.0), CairoFont.WhiteSmallishText().WithWeight(FontWeight.Bold)));
+        area.Add(new GuiElementStaticText(capi, readyText, EnumTextOrientation.Left, ElementBounds.Fixed(num2 + Pad, y + TextY, InnerW, readyTextH + 2.0), aiNote));
+        area.Add(new GuiElementTextButton(capi, Lang.L("Catalog", "Каталог"), CairoFont.ButtonText(), CairoFont.ButtonPressedText(), delegate
+        {
+            OpenCatalog(ofGenerators: true);
+            return true;
+        }, ElementBounds.Fixed(num2 + Pad, y + readyH - BtnH - Pad, InnerW, 32.0)));
+        y += readyH;
     }
 
     private void OpenScriptsFolder()
@@ -2138,6 +2177,7 @@ public partial class ModelBrowserDialog : GuiDialog
     private void SwitchTab(int tab)
     {
         pendingDeleteIdx = -1;
+        generatorDeleteArmed = null;
         pendingJsonDelete = null;
         pendingVoxDelete = null;
         currentTab = tab;
@@ -3203,6 +3243,7 @@ public partial class ModelBrowserDialog : GuiDialog
             2 => ModPaths.MeshImports,
             TAB_PIXELART => GeneratorAssets.FolderPath("images"),
             TAB_CONVERT => ModPaths.WorldEdit,
+            TAB_CATALOG => catalogGenerators ? ModPaths.CatalogScripts : System.IO.Path.Combine(ModPaths.Models, Catalog.Folder),
             0 => System.IO.Path.Combine(ModPaths.Models, currentFolder),
             _ => ModPaths.Root
         };
@@ -3699,7 +3740,7 @@ public partial class ModelBrowserDialog : GuiDialog
         double fixedX = ActionColX;
         scrollArea.Add(new GuiElementCustomDraw(capi, ElementBounds.Fixed(fixedX, rowY, 40.0, 140.0), delegate (Context ctx, ImageSurface surface, ElementBounds b)
         {
-            DrawActionColumn(ctx, b, pendingDeleteIdx == idx, withMove: true);
+            DrawActionColumn(ctx, b, pendingDeleteIdx == idx, ofModel: true);
         }));
         if (idx >= 0 && idx < models.Count)
         {
@@ -3707,30 +3748,33 @@ public partial class ModelBrowserDialog : GuiDialog
         }
     }
 
-    /// <summary>Rename / delete icons (and "move to folder" on top for a model) in a list row's right column.</summary>
-    private void DrawActionColumn(Context ctx, ElementBounds b, bool armed, bool withMove = false)
+    /// <summary>Icons in a list row's right column: rename and delete; a model also has "move to folder" and "publish".</summary>
+    private void DrawActionColumn(Context ctx, ElementBounds b, bool armed, bool ofModel = false)
     {
         double cx = b.drawX + b.InnerWidth / 2.0;
         double cy = b.drawY + b.InnerHeight / 2.0;
-        double step = GuiElement.scaled(withMove ? ActionIconStep : 21.0);
+        // Two icons 42 apart or four ActionIconStep apart: `edge` is from the middle to the lowest one.
+        double step = GuiElement.scaled(ActionIconStep);
+        double edge = ofModel ? step * 1.5 : GuiElement.scaled(21.0);
         ctx.SetSourceRGBA(0.5, 0.45, 0.35, 0.35);
         ctx.LineWidth = 1.0;
         ctx.MoveTo(b.drawX + 0.5, b.drawY + GuiElement.scaled(14.0));
         ctx.LineTo(b.drawX + 0.5, b.drawY + b.InnerHeight - GuiElement.scaled(14.0));
         ctx.Stroke();
-        if (withMove)
+        if (ofModel)
         {
-            DrawActionIcon(ctx, cx, cy - step, DrawMoveIcon);
+            DrawActionIcon(ctx, cx, cy - edge, DrawMoveIcon);
+            DrawActionIcon(ctx, cx, cy + step / 2.0, DrawPublishIcon);
         }
-        DrawActionIcon(ctx, cx, withMove ? cy : cy - step, DrawPencilIcon);
+        DrawActionIcon(ctx, cx, ofModel ? cy - step / 2.0 : cy - edge, DrawPencilIcon);
         if (armed)
         {
             // The first click on the bin: the second one deletes.
             ctx.SetSourceRGBA(0.55, 0.16, 0.13, 0.55);
-            RoundRect(ctx, cx - GuiElement.scaled(15.0), cy + step - GuiElement.scaled(15.0), GuiElement.scaled(30.0), GuiElement.scaled(30.0), GuiElement.scaled(5.0));
+            RoundRect(ctx, cx - GuiElement.scaled(15.0), cy + edge - GuiElement.scaled(15.0), GuiElement.scaled(30.0), GuiElement.scaled(30.0), GuiElement.scaled(5.0));
             ctx.Fill();
         }
-        DrawActionIcon(ctx, cx, cy + step, DrawTrashIcon, armed);
+        DrawActionIcon(ctx, cx, cy + edge, DrawTrashIcon, armed);
     }
 
     /// <summary>One icon of the action column: the same beige silhouette as the folder and the gear by the tabs.</summary>
@@ -3752,8 +3796,8 @@ public partial class ModelBrowserDialog : GuiDialog
         ctx.Restore();
     }
 
-    /// <summary>Distance between the three icons of a model row's action column (unscaled).</summary>
-    private const double ActionIconStep = 42.0;
+    /// <summary>Distance between the four icons of a model row's action column (unscaled).</summary>
+    private const double ActionIconStep = 31.0;
 
     private bool OnDeleteModel(int index)
     {
@@ -3791,6 +3835,26 @@ public partial class ModelBrowserDialog : GuiDialog
         NotifyModelSaved();
         SetupDialog();
         return true;
+    }
+
+    private void OnPublishModel(int index)
+    {
+        if (index < 0 || index >= models.Count || models[index].LoadFailed)
+        {
+            return;
+        }
+        pendingDeleteIdx = -1;
+        pendingDeleteName = null;
+        string name = models[index].FileName;
+        ModelExtras extras = new ModelExtras
+        {
+            Current = MappingFor(name)?.Clone(),
+            Original = ModelMaterials.GetOriginal(name)?.Clone(),
+            Rules = ModelMaterials.GetRules(name)?.Clone()
+        };
+        Func<string> refusal = (ModelMaterials.GetCatalogId(name) != null) ? Lang.Live("This model came from the catalog: it is already there.", "Эта модель скачана из каталога: она там уже есть.") : null;
+        string file = ModelFiles.Find(name);
+        OpenPublish(new PublishPopup(capi, generator: false, ModelFiles.LeafOf(name), null, (offer, cancel) => Catalog.Publish(file, extras, offer, cancel), refusal));
     }
 
     private void OnRenameModel(int index)
@@ -4149,6 +4213,11 @@ public partial class ModelBrowserDialog : GuiDialog
             capi.Render.Render2DTexturePremultipliedAlpha(importPreviewTexture.TextureId, (float)num7, (float)num8, (float)num9, (float)num10);
         }
         RenderChoiceList();
+        if (currentTab == TAB_CATALOG && IsOpened())
+        {
+            RenderCatalogPictures();
+            return;
+        }
         if (currentTab != 0 || !IsOpened() || base.SingleComposer == null)
         {
             return;
@@ -4211,10 +4280,15 @@ public partial class ModelBrowserDialog : GuiDialog
         previewLifetime.Open(Environment.TickCount64);
         base.OnGuiOpened();
         pendingDeleteIdx = -1;
+        generatorDeleteArmed = null;
         pendingDeleteName = null;
         lastModelsScroll = 0f;
         LoadGenerators();
         ScanFileList();
+        if (currentTab == TAB_CATALOG)
+        {
+            LoadCatalog(again: false);
+        }
         SetupDialog();
         if (bgTickId != 0)
         {
@@ -4228,6 +4302,7 @@ public partial class ModelBrowserDialog : GuiDialog
         CloseChoiceList();
         importDragging = genDragging = false;
         previewLifetime.Close(Environment.TickCount64);
+        CloseCatalog();
         base.OnGuiClosed();
         if (bgTickId != 0)
         {
@@ -4554,15 +4629,19 @@ public partial class ModelBrowserDialog : GuiDialog
                     double num6 = container.Bounds.absY + GuiElement.scaled(rowsStartYOffset) + (double)i * num5;
                     if (!(num6 + num5 < absY) && !(num6 > absY + outerHeight) && (double)args.X >= num3 && (double)args.X < num3 + num4 && (double)args.Y >= num6 && (double)args.Y < num6 + num5)
                     {
-                        // Three icons: move (its list opens on the press), rename, delete.
+                        // Four icons: move (its list opens on the press), rename, publish, delete.
                         double mid = num6 + num5 / 2.0;
-                        double half = GuiElement.scaled(ActionIconStep / 2.0);
-                        if ((double)args.Y < mid - half)
+                        double step = GuiElement.scaled(ActionIconStep);
+                        if ((double)args.Y < mid - step)
                         {
                         }
-                        else if ((double)args.Y < mid + half)
+                        else if ((double)args.Y < mid)
                         {
                             OnRenameModel(i);
+                        }
+                        else if ((double)args.Y < mid + step)
+                        {
+                            OnPublishModel(i);
                         }
                         else
                         {
@@ -5053,6 +5132,8 @@ public partial class ModelBrowserDialog : GuiDialog
             model.PreviewTexture?.Dispose();
         }
         importWork.Cancel();
+        catalogDisposed = true;
+        CloseCatalog();
         DisposeFolderThumbs();
         importPreviewTexture?.Dispose();
         DisposeChoiceTextures();

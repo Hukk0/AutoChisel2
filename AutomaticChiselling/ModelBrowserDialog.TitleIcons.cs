@@ -20,11 +20,15 @@ public partial class ModelBrowserDialog
 
         private LoadedTexture activeTex;
 
-        public TitleIcon(ICoreClientAPI capi, ElementBounds bounds, Action<Context, double, double, double> draw, Func<bool> isActive)
+        private readonly bool warning;
+
+        /// <param name="warning">Red instead of gold while active: the next press deletes.</param>
+        public TitleIcon(ICoreClientAPI capi, ElementBounds bounds, Action<Context, double, double, double> draw, Func<bool> isActive, bool warning = false)
             : base(capi, bounds)
         {
             this.draw = draw;
             this.isActive = isActive;
+            this.warning = warning;
         }
 
         private LoadedTexture Build(double r, double g, double b, double a)
@@ -49,10 +53,10 @@ public partial class ModelBrowserDialog
                 double[] c = GuiStyle.DialogDefaultTextColor;
                 normalTex = Build(c[0], c[1], c[2], c[3]);
                 hoverTex = Build(0.98, 0.8, 0.4, 1.0);
-                activeTex = Build(0.98, 0.8, 0.4, 1.0);
+                activeTex = warning ? Build(1.0, 0.55, 0.48, 1.0) : Build(0.98, 0.8, 0.4, 1.0);
             }
             bool hover = Bounds.PointInside(api.Input.MouseX, api.Input.MouseY);
-            LoadedTexture tex = hover ? hoverTex : (isActive() ? activeTex : normalTex);
+            LoadedTexture tex = (warning && isActive()) ? activeTex : hover ? hoverTex : (isActive() ? activeTex : normalTex);
             api.Render.Render2DTexturePremultipliedAlpha(tex.TextureId, Bounds.renderX, Bounds.renderY, Bounds.InnerWidth, Bounds.InnerHeight);
         }
 
@@ -82,6 +86,48 @@ public partial class ModelBrowserDialog
         composer.AddInteractiveElement(new TitleIcon(capi, iconBounds, DrawFolderIcon, () => false));
     }
 
+    /// <summary>Square button with a globe, left of the folder button: the online catalog.</summary>
+    private void AddCatalogButton(GuiComposer composer, ElementBounds buttonBounds, ElementBounds iconBounds)
+    {
+        composer.AddSmallButton("", delegate
+        {
+            SwitchTab(TAB_CATALOG);
+            return true;
+        }, buttonBounds, (currentTab == TAB_CATALOG) ? EnumButtonStyle.Normal : EnumButtonStyle.Small, "tabCatalog");
+        composer.AddInteractiveElement(new TitleIcon(capi, iconBounds, DrawGlobeIcon, () => currentTab == TAB_CATALOG));
+    }
+
+    /// <summary>The sign of the internet: a globe of thick bars, three meridians and two parallels.</summary>
+    private static void DrawGlobeIcon(Context ctx, double x, double y, double s)
+    {
+        double cx = x + s / 2.0, cy = y + s / 2.0, r = s / 2.0;
+        double rim = Math.Max(2.0, Math.Round(s * 0.1));
+        // Straight bars are an even number of whole pixels wide, or they blur.
+        double bar = 2.0 * Math.Max(1.0, Math.Round(s * 0.04));
+        ctx.Save();
+        ctx.NewPath();
+        ctx.Arc(cx, cy, r - rim / 2.0, 0.0, Math.PI * 2.0);
+        ctx.LineWidth = rim;
+        ctx.Stroke();
+        ctx.Save();
+        ctx.Translate(cx, cy);
+        ctx.Scale(r * 0.52, r - rim / 2.0);
+        ctx.Arc(0.0, 0.0, 1.0, 0.0, Math.PI * 2.0);
+        ctx.Restore();
+        ctx.LineWidth = s * 0.08;
+        ctx.Stroke();
+        ctx.Arc(cx, cy, r - rim / 2.0, 0.0, Math.PI * 2.0);
+        ctx.Clip();
+        ctx.Rectangle(cx - bar / 2.0, y, bar, s);
+        ctx.Fill();
+        foreach (double at in new[] { -0.4, 0.4 })
+        {
+            ctx.Rectangle(x, Math.Round(cy + r * at) - bar / 2.0, s, bar);
+            ctx.Fill();
+        }
+        ctx.Restore();
+    }
+
     /// <summary>Square settings button with a gear, after the last tab.</summary>
     private void AddSettingsTabButton(GuiComposer composer, ElementBounds buttonBounds, ElementBounds iconBounds)
     {
@@ -94,7 +140,7 @@ public partial class ModelBrowserDialog
     }
 
     /// <summary>Square 32×28 button with a drawn icon on it, inside a scroll container.</summary>
-    private void AddGenIconButton(GuiElementContainer area, double x, double y, Action<Context, double, double, double> draw, Func<bool> active, Action onClick)
+    private void AddGenIconButton(GuiElementContainer area, double x, double y, Action<Context, double, double, double> draw, Func<bool> active, Action onClick, bool warning = false)
     {
         area.Add(new GuiElementTextButton(capi, "", CairoFont.ButtonText(), CairoFont.ButtonPressedText(), delegate
         {
@@ -102,7 +148,7 @@ public partial class ModelBrowserDialog
             return true;
         }, ElementBounds.Fixed(x, y, 32.0, 28.0), EnumButtonStyle.Small));
         // Drawn over the button; clicks still reach the button, which comes first.
-        area.Add(new TitleIcon(capi, ElementBounds.Fixed(x + 5.0, y + 3.0, 22.0, 22.0), draw, active));
+        area.Add(new TitleIcon(capi, ElementBounds.Fixed(x + 5.0, y + 3.0, 22.0, 22.0), draw, active, warning));
     }
 
     /// <summary>Floppy disk: body with a cut corner, shutter on top, label below.</summary>
@@ -266,6 +312,36 @@ public partial class ModelBrowserDialog
         Point(1.18, half);
         Point(1.18, -half);
         Point(1.02, -half);
+        ctx.ClosePath();
+        ctx.Fill();
+    }
+
+    /// <summary>Arrow up out of a tray: publish in the catalog.</summary>
+    private static void DrawPublishIcon(Context ctx, double x, double y, double s)
+    {
+        double cx = x + s / 2.0;
+        double shaft = Math.Max(1.0, Math.Round(s * 0.09));
+        double bar = Math.Max(2.0, Math.Round(s * 0.14));
+        double neck = y + Math.Round(s * 0.36);
+        double side = y + Math.Round(s * 0.6);
+        double bottom = y + s;
+        ctx.NewPath();
+        ctx.MoveTo(cx, y);
+        ctx.LineTo(cx + s * 0.32, neck);
+        ctx.LineTo(cx + shaft, neck);
+        ctx.LineTo(cx + shaft, y + Math.Round(s * 0.74));
+        ctx.LineTo(cx - shaft, y + Math.Round(s * 0.74));
+        ctx.LineTo(cx - shaft, neck);
+        ctx.LineTo(cx - s * 0.32, neck);
+        ctx.ClosePath();
+        ctx.MoveTo(x, side);
+        ctx.LineTo(x + bar, side);
+        ctx.LineTo(x + bar, bottom - bar);
+        ctx.LineTo(x + s - bar, bottom - bar);
+        ctx.LineTo(x + s - bar, side);
+        ctx.LineTo(x + s, side);
+        ctx.LineTo(x + s, bottom);
+        ctx.LineTo(x, bottom);
         ctx.ClosePath();
         ctx.Fill();
     }

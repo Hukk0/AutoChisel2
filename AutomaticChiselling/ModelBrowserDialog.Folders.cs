@@ -607,7 +607,7 @@ public partial class ModelBrowserDialog
     /// </summary>
     private void AddMoveChoice(GuiElementContainer area, ModelInfo m, double colX, double rowY)
     {
-        double iconH = 140.0 / 2.0 - ActionIconStep / 2.0;
+        double iconH = 140.0 / 2.0 - ActionIconStep;
         GuiElementCustomDraw anchor = new GuiElementCustomDraw(capi, ElementBounds.Fixed(colX, rowY + 4.0, 40.0, iconH - 4.0), delegate
         {
         });

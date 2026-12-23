@@ -161,6 +161,19 @@ string folder = GeneratorAssets.FolderPath("images");          // absolute path
 string[] pngs = GeneratorAssets.ListFiles("images", "*.png");  // the files in it
 ```
 
+## Sharing in the catalog
+
+A generator of your own has a share icon (an arrow pointing up) at the end of the row with the floppy disk. It sends the script to the mod's online catalog together with the model shown in the preview, which becomes the picture. The generator appears there once it is approved. Everyone can then download it and read its code.
+
+The catalog takes a script that:
+
+- is one `.cs` file, at most 256 KB, saved as UTF-8, and compiles without your other scripts;
+- only calculates: numbers, collections, LINQ, text, `Parallel` and the members described on this page.
+
+Files (`System.IO`, player files), the network, the game's API (`PrepareOnMainThread`), reflection and `unsafe` code are not allowed. The mod checks the compiled script before it is sent, and again on every computer that loads it.
+
+Downloaded generators are kept in `scripts/Catalog/`. The bin icon in the same row deletes one (press it twice).
+
 ## English and Russian
 
 `Lang.L(english, russian)` returns the text for the language chosen in the mod settings. Use it for `DisplayName`, `Description`, `Label` and `Placeholder`. Keep `Name` and parameter `Id`s in English: they identify the generator in saved progress.

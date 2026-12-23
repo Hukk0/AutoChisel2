@@ -12,6 +12,10 @@ Mod page and downloads: https://mods.vintagestory.at/autochisel2
 | ![Import mesh](docs/images/en/import-max.png) | ![Pixel art](docs/images/en/pixel.png) |
 | ![Slice by height](docs/images/slice-y.png) | ![Slice by depth](docs/images/slice-z.png) |
 
+## Online catalog
+
+The globe button opens a catalog of models and generators shared by other players. Download them in the game, or share your own with the arrow icon; no account is needed. Models are published after an automatic check, generators after a review. The catalog lives in its own repository: [AutoChisel2-Catalog](https://github.com/Hukk0/AutoChisel2-Catalog).
+
 ## Documentation
 
 - [The .chisel model format](docs/chisel-format.md): the file layout, byte by byte, with a reference reader. The format is public: use it in your own tools.

@@ -141,6 +141,10 @@ Per block code: switched off, or replaced by another block.
 
 Entries are sorted by code, case-insensitive.
 
+### `CTLG` (`0x474C5443`): online catalog
+
+The id of a model downloaded from the mod's online catalog, one string. Models made in any other way do not have this section.
+
 ## Hash
 
 The group hash (and the base of the tail checksum), over a byte array `data` of length `len`:
