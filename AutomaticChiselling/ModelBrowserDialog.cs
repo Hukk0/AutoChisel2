@@ -1945,7 +1945,7 @@ public partial class ModelBrowserDialog : GuiDialog
         else
         {
             iy += AddWrapped(panel, Lang.T(ActivePreview.Status ?? "Computing stats…") + (ActivePreview.Computing ? MemoryNote(ActivePreview.Job) : ""), ix, iy, iw, CairoFont.WhiteDetailText().WithColor(new double[4] { 0.5, 0.5, 0.5, 0.7 }), align) + 6.0;
-            iy += AddVoxelLimitLink(panel, ActivePreview.Status, ix, iy, iw, info != null);
+            iy += AddVoxelLimitButton(panel, ActivePreview.Status, ActivePreview.Job, ix, iy, iw, info != null);
             iy += 4.0;
         }
         string text4 = ((currentGen.Action == GeneratorAction.SaveAndLoad) ? Lang.L("Save · Load", "Сохранить · Загрузить") : Lang.T("Save"));
@@ -2369,7 +2369,7 @@ public partial class ModelBrowserDialog : GuiDialog
             if (!string.IsNullOrEmpty(statusText))
             {
                 iy += AddWrapped(info, statusText, 0.0, iy, InfoPanelW, CairoFont.WhiteDetailText().WithColor(new double[4] { 0.8, 0.9, 0.6, 0.9 }), EnumTextOrientation.Center) + 8.0;
-                iy += AddVoxelLimitLink(info, statusText, 0.0, iy, InfoPanelW, center: true);
+                iy += AddVoxelLimitButton(info, statusText, importBusy ? null : importJob, 0.0, iy, InfoPanelW, center: true);
             }
             double saveW = Math.Min(InfoPanelW, ButtonW(Lang.T("Save"), 240.0));
             info.Add(new GuiElementTextButton(capi, Lang.T("Save"), CairoFont.ButtonText(), CairoFont.ButtonPressedText(), delegate
@@ -2588,7 +2588,7 @@ public partial class ModelBrowserDialog : GuiDialog
             ModelMemoryWatch.Check();
             if (generatedShape == null)
             {
-                importJobResult.Status = Lang.Concat(status ?? Lang.LiveT("Voxelization failed."), Lang.Live("  (mesh: {0:N0} tris)", "  (мэш: {0:N0} треуг.)", objMesh.Triangles.Count));
+                importJobResult.Status = System.Threading.Volatile.Read(ref job.VoxelsWanted) > 0 ? status : Lang.Concat(status ?? Lang.LiveT("Voxelization failed."), Lang.Live("  (mesh: {0:N0} tris)", "  (мэш: {0:N0} треуг.)", objMesh.Triangles.Count));
                 return importJobResult;
             }
             importJobResult.Shape = generatedShape;
@@ -3114,7 +3114,7 @@ public partial class ModelBrowserDialog : GuiDialog
         string voxText = s.MaxImportVoxels.ToString("N0");
         container.Add(new FixedSizeTextButton(capi, voxText, CairoFont.ButtonText(), CairoFont.ButtonPressedText(), delegate
         {
-            OpenNumberInputPopup(Lang.T("Max voxels"), s.MaxImportVoxels, 1000.0, 4398046511104.0, isInt: true, delegate (double v)
+            OpenNumberInputPopup(Lang.T("Max voxels"), s.MaxImportVoxels, 1000.0, ModSettings.LargestVoxelLimit, isInt: true, delegate (double v)
             {
                 s.MaxImportVoxels = (long)v;
                 s.Save(capi);
@@ -3253,13 +3253,7 @@ public partial class ModelBrowserDialog : GuiDialog
     private MemoryBudget.Job importJob;
     private int swapNoteShown;
 
-    private static string MemoryNote(MemoryBudget.Job job) => job?.Status switch
-    {
-        3 => Lang.L(" Paused while waiting for memory.", " Пауза. Ждём освобождения памяти."),
-        2 => Lang.L(" Low free RAM. Processing may slow down.", " Мало свободной ОЗУ. Расчёт может замедлиться."),
-        1 => Lang.L(" Paging may be needed.", " Может потребоваться подкачка."),
-        _ => ""
-    };
+    private static string MemoryNote(MemoryBudget.Job job) => job?.Note() ?? "";
 
     private bool genBusy;
 
@@ -4098,7 +4092,7 @@ public partial class ModelBrowserDialog : GuiDialog
             seenCreativeVersion = MaterialPalettes.CreativeVersion;
             OnColorMatchChanged();
         }
-        int notes = (ActivePreview.Job?.Status ?? 0) | ((importJob?.Status ?? 0) << 2);
+        int notes = HashCode.Combine(ActivePreview.Job?.NoteKey, importJob?.NoteKey);
         if (swapNoteShown != notes)
         {
             swapNoteShown = notes;
@@ -4720,28 +4714,44 @@ public partial class ModelBrowserDialog : GuiDialog
     }
 
     /// <summary>
-    /// Under a voxel-limit message: a link-like button that opens the "Max voxels" input right here, so the
-    /// limit can be raised without looking for it in Settings. Returns the height used (0 when not shown).
+    /// Under a voxel-limit message: a button that raises "Max voxels" to what this very model needs and makes it
+    /// again. When that is not known (or is over the largest limit there is), a link-like button that opens the
+    /// "Max voxels" input right here. Returns the height used (0 when not shown).
     /// </summary>
-    private double AddVoxelLimitLink(GuiElementContainer area, string status, double x, double y, double width, bool center = false)
+    private double AddVoxelLimitButton(GuiElementContainer area, string status, MemoryBudget.Job job, double x, double y, double width, bool center = false)
     {
         if (!GeneratorTools.MentionsVoxelLimit(status))
         {
             return 0.0;
         }
         ModSettings s = ModSettings.Instance;
+        void Raise(long limit)
+        {
+            s.MaxImportVoxels = limit;
+            s.Save(capi);
+            // Both are made again with the new limit.
+            ActivePreview.Signature = null;
+            importFailedFor = null;
+            SetupDialog();
+        }
+        long wanted = job?.VoxelsWanted ?? 0;
+        if (wanted > s.MaxImportVoxels && wanted <= ModSettings.LargestVoxelLimit)
+        {
+            // (the message right above names the number; with it in the button a big one does not fit)
+            string raise = Lang.L("Raise the limit", "Поднять лимит");
+            double raiseW = Math.Min(width, ButtonW(raise, 200.0));
+            area.Add(new FixedSizeTextButton(capi, raise, CairoFont.ButtonText(), CairoFont.ButtonPressedText(), delegate
+            {
+                Raise(wanted);
+                return true;
+            }, ElementBounds.Fixed(center ? x + (width - raiseW) / 2.0 : x, y, raiseW, CtrlH), EnumButtonStyle.Small));
+            return CtrlH + 10.0;
+        }
         string text = string.Format(Lang.L("Change \"Max voxels\" (now {0:N0}) →", "Изменить «Макс. вокселей» (сейчас {0:N0}) →"), s.MaxImportVoxels);
         double linkW = Math.Min(width, ButtonW(text, 200.0));
         area.Add(new GuiElementTextButton(capi, text, CairoFont.WhiteDetailText().WithColor(new double[4] { 0.55, 0.75, 1.0, 1.0 }), CairoFont.WhiteDetailText().WithColor(new double[4] { 0.75, 0.88, 1.0, 1.0 }), delegate
         {
-            OpenNumberInputPopup(Lang.T("Max voxels"), s.MaxImportVoxels, 1000.0, 4398046511104.0, isInt: true, delegate (double v)
-            {
-                s.MaxImportVoxels = (long)v;
-                s.Save(capi);
-                // The generator preview runs again with the new limit (an import is re-run by its button).
-                ActivePreview.Signature = null;
-                SetupDialog();
-            });
+            OpenNumberInputPopup(Lang.T("Max voxels"), s.MaxImportVoxels, 1000.0, ModSettings.LargestVoxelLimit, isInt: true, v => Raise((long)v));
             return true;
         }, ElementBounds.Fixed(center ? x + (width - linkW) / 2.0 : x, y, linkW, 22.0), EnumButtonStyle.None));
         return 28.0;

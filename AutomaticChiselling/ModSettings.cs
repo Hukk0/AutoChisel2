@@ -89,6 +89,9 @@ public class ModSettings
 
     public const int MaxVoxelShiftStep = 256;
 
+    /// <summary>16384³: the largest model (1024 blocks per side).</summary>
+    public const long LargestVoxelLimit = 4398046511104L;
+
     /// <summary>Copy mode: how many blocks the + and − buttons of the top bar move a side of the selection.</summary>
     public int CopyResizeStep { get; set; } = 1;
 
@@ -134,6 +137,12 @@ public class ModSettings
     /// them when no whole block is left, and the chisel phase adds them to a block (all their materials come along).
     /// </summary>
     public bool UseMixedChiselBlocks { get; set; } = false;
+
+    /// <summary>
+    /// Survival: a material that must face another way than the carried one (planks we, slab east…) is asked for, so
+    /// the pattern stays as in the model. Off = the carried turn is used.
+    /// </summary>
+    public bool ExactMaterialTurn { get; set; } = true;
 
     /// <summary>The builder also places blocks the chisel cannot work with (stairs, doors, glass panes…).</summary>
     public bool BuilderPlaceNonChisel { get; set; } = false;
@@ -279,10 +288,9 @@ public class ModSettings
         {
             s.MaxImportVoxels = 1000L;
         }
-        // 16384³: the largest model (1024 blocks per side).
-        if (s.MaxImportVoxels > 4398046511104L)
+        if (s.MaxImportVoxels > LargestVoxelLimit)
         {
-            s.MaxImportVoxels = 4398046511104L;
+            s.MaxImportVoxels = LargestVoxelLimit;
         }
         return s;
     }

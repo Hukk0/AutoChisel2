@@ -205,8 +205,14 @@ public class CopyModeManager
 
 		public int[] BlockIds;
 
-		/// <summary>A regular block copied as a full chisel block of BlockIds[0] (Cuboids is null).</summary>
+		/// <summary>A regular block copied as a chisel block of BlockIds[0] (Cuboids is null).</summary>
 		public bool Full;
+
+		/// <summary>
+		/// Voxels a slab or stair fills (chiselShapeFromCollisionBox: the game keeps only these when it is chiselled),
+		/// (x * 16 + y) * 16 + z; null for a whole cube.
+		/// </summary>
+		public bool[] Mask;
 	}
 
 	private sealed class BlockInfo
@@ -555,7 +561,8 @@ public class CopyModeManager
 			DY = dy,
 			DZ = dz,
 			BlockIds = new int[1] { block.BlockId },
-			Full = true
+			Full = true,
+			Mask = ShapeOf(block)
 		});
 		if (!blockInfo.ContainsKey(block.BlockId))
 		{
@@ -564,6 +571,30 @@ public class CopyModeManager
 				Color = SampleBlockColor(block, pos),
 				Code = block.Code.Clone()
 			};
+		}
+	}
+
+	private readonly Dictionary<int, bool[]> shapeCache = new Dictionary<int, bool[]>();
+
+	/// <summary>Slabs and stairs: the voxels of their collision boxes, as the importer and the game take them; null for a cube.</summary>
+	private bool[] ShapeOf(Block block)
+	{
+		lock (shapeCache)
+		{
+			if (!shapeCache.TryGetValue(block.BlockId, out bool[] mask))
+			{
+				bool fromBoxes = false;
+				try
+				{
+					fromBoxes = block.Attributes?["chiselShapeFromCollisionBox"].AsBool(false) == true;
+				}
+				catch
+				{
+				}
+				mask = fromBoxes ? SchematicConverter.ShapeFromBoxes(block.CollisionBoxes, out int _) : null;
+				shapeCache[block.BlockId] = mask;
+			}
+			return mask;
 		}
 	}
 
@@ -732,7 +763,19 @@ public class CopyModeManager
 				{
 					continue;
 				}
-				if (!fullCells.TryGetValue(idx, out byte[] cell))
+				byte[] cell;
+				if (item.Mask != null)
+				{
+					cell = new byte[4096];
+					for (int i = 0; i < 4096; i++)
+					{
+						if (item.Mask[i])
+						{
+							cell[i] = idx;
+						}
+					}
+				}
+				else if (!fullCells.TryGetValue(idx, out cell))
 				{
 					cell = new byte[4096];
 					Array.Fill(cell, idx);

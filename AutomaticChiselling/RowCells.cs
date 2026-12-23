@@ -50,7 +50,8 @@ internal static class RowCells
 				if (Interlocked.Increment(ref done) % 32 == 0)
 				{
 					double all = (double)size * parts / done;
-					GeneratorTools.CheckBytes(all * 3.5 - size);
+					double need = all * 3.5 - size;
+					GeneratorTools.CheckBytes(need, Math.Min(1.2e9, need * 1.8)); // (the preview: measured on balls)
 				}
 			}
 		}

@@ -781,6 +781,25 @@ public class VoxelsStorage
 		return rotationY;
 	}
 
+	/// <summary>
+	/// The whole turn about Y the model is placed with: the set rotation plus the turn that faces it away from the
+	/// player (right click / near face), worked out as BuildPlan does. Axis blocks (planks, logs) turn with this.
+	/// </summary>
+	public int GetEffectiveRotationY()
+	{
+		PlacementParams p;
+		lock (paramLock)
+		{
+			p = SnapshotParams();
+		}
+		int turn = 0;
+		if (p.NearFace != 0 && IsAutoFaceEligible(srcBox))
+		{
+			turn = 90 * (((CardIndex(p.FrontCardinal) - CardIndex(p.NearFace)) % 4 + 4) % 4);
+		}
+		return (p.RotY + turn) % 360;
+	}
+
 	public int GetRotationX()
 	{
 		return rotationX;

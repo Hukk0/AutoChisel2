@@ -111,7 +111,11 @@ internal sealed class ModelMemoryWatch : IDisposable
 			MemoryBudget.State state = read();
 			if (disposed || stop.IsCancellationRequested) return;
 			if (CommitProbe.Probing) return;
-			if (job is { } current) current.LowRam = state.Ram > 0 && state.RamFree < state.Ram * 0.05;
+			if (job is { } current)
+			{
+				current.LowRam = state.Ram > 0 && state.RamFree < state.Ram * 0.05;
+				if (state.Private > 0) current.Used = new MemoryBudget.Estimate(Math.Max(0, state.Private - current.PrivateAtStart), state.RamFree, state.All, state.PageFile);
+			}
 			if (Critical(state) && !Paused && state.CurrentCommitFree >= (128L << 20))
 			{
 				deadline = Environment.TickCount64 + 5000;

@@ -36,6 +36,8 @@ public static class ChiselSignature
 {
     private sealed class Box
     {
+        public bool Exact;
+
         public bool Ok;
 
         public ChiselShape[] Turned;
@@ -44,20 +46,21 @@ public static class ChiselSignature
     // Stacks are looked at every builder tick: their shape is worked out once per stack object.
     private static readonly ConditionalWeakTable<ItemStack, Box> stackCache = new ConditionalWeakTable<ItemStack, Box>();
 
-    // Same groups the chisel phase ignores when it compares materials (log-ud and log-ns count as one).
+    // Left out of the comparison while "Exact turn of materials" is off (log-ud and log-ns count as one then).
     private static readonly string[] OrientationGroups = new string[5] { "horizontalorientation", "side", "orientation", "rotation", "verticalorientation" };
 
     /// <summary>
-    /// Hash of a material as the chisel phase compares it: the code with its orientation left out.
+    /// Hash of a material as the chisel phase compares it: the whole code with "Exact turn of materials" on, the code
+    /// with its orientation left out with it off.
     /// Safe on any thread (reads the block's code only).
     /// </summary>
     public static ulong MaterialHash(Block b)
     {
-        string key = CanonKey(b);
+        string key = ModSettings.Instance.ExactMaterialTurn ? b?.Code?.ToString() : CanonKey(b);
         return (key == null) ? 0 : CodeHash(key);
     }
 
-    /// <summary>The material's code with its orientation parts as "*" (what <see cref="MaterialHash"/> hashes).</summary>
+    /// <summary>The material's code with its orientation parts as "*" (what <see cref="MaterialHash"/> hashes with the exact turn off).</summary>
     public static string CanonKey(Block b)
     {
         if (b?.Code == null)
@@ -169,12 +172,13 @@ public static class ChiselSignature
         {
             return false;
         }
-        if (stackCache.TryGetValue(stack, out Box box))
+        bool exact = ModSettings.Instance.ExactMaterialTurn;
+        if (stackCache.TryGetValue(stack, out Box box) && box.Exact == exact)
         {
             turned = box.Turned;
             return box.Ok;
         }
-        box = new Box();
+        box = new Box { Exact = exact };
         try
         {
             box.Ok = Compute(capi, (TreeAttribute)stack.Attributes, out box.Turned);
@@ -242,6 +246,8 @@ public static class ChiselSignature
         }
         int rot = ((((tree.GetInt("rotation") >> 10) & 0x3FF) - 360) % 360 + 360) % 360;
         ulong[] hash = new ulong[mats.Length];
+        // Rotate mode turns the voxels and leaves the stored materials: a log lying "we" never becomes "ns" that way.
+        bool looksTurned = false;
         for (int i = 0; i < mats.Length; i++)
         {
             Block m = mats[i];
@@ -249,6 +255,8 @@ public static class ChiselSignature
             {
                 return false;
             }
+            AssetLocation quarter = m.GetRotatedBlockCode(90);
+            looksTurned |= quarter != null && !quarter.Equals(m.Code);
             if (rot != 0)
             {
                 AssetLocation turnedCode = m.GetRotatedBlockCode(rot);
@@ -286,6 +294,11 @@ public static class ChiselSignature
         turned = new ChiselShape[4];
         for (int q = 0; q < 4; q++)
         {
+            if (q > 0 && looksTurned)
+            {
+                turned[q] = turned[0];
+                continue;
+            }
             if (q > 0)
             {
                 byte[] next = new byte[4096];

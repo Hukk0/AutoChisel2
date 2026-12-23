@@ -51,6 +51,9 @@ public class ProgressHud : HudElement
 	/// <summary>"Coordinates": place the model at typed coordinates instead of a right click.</summary>
 	public Action OnCoordsClicked;
 
+	/// <summary>Is the switch on? Its button is in bold then. Asked every time the row is drawn.</summary>
+	public Func<bool> IsVoxelShiftOn, IsMirrorHOn, IsMirrorVOn, IsSeeThroughOn;
+
 	private bool centerEnabled = false;
 
 	private int carveState = 0;
@@ -417,22 +420,22 @@ public class ProgressHud : HudElement
 			ElementBounds background = ElementBounds.Fill.WithFixedPadding(12.0);
 			background.BothSizing = ElementSizing.FitToChildren;
 
-			var buttons = new List<(string text, ActionConsumable onClick, ElementBounds bounds, string key)>();
+			var buttons = new List<(string text, ActionConsumable onClick, ElementBounds bounds, string key, bool on)>();
 			double x = leftX;
-			void Add(string text, ActionConsumable onClick, double w, string key)
+			void Add(string text, ActionConsumable onClick, double w, string key, bool on = false)
 			{
-				buttons.Add((text, onClick, ElementBounds.Fixed(x, y, w, RowH), key));
+				buttons.Add((text, onClick, ElementBounds.Fixed(x, y, w, RowH), key, on));
 				x += w + BtnGap;
 			}
 			string startPause = (state == ChiselHudState.Chiseling) ? Lang.T("Pause") : Lang.T("Start");
 			if (setup)
 			{
-				Add(Lang.L("Mirror H", "Зеркало Г"), OnMirrorHBtn, SetupLeftW[0], "btnMirrorH");
-				Add(Lang.L("Mirror V", "Зеркало В"), OnMirrorVBtn, SetupLeftW[1], "btnMirrorV");
-				Add(Lang.L("Shift", "Сдвиг"), OnShiftBtn, SetupLeftW[2], "btnShift");
-				Add((carveState == 2) ? Lang.T("Overlay") : Lang.L("Carve", "В блок"), OnCarveBtn, SetupLeftW[3], "btnCarve");
+				Add(Lang.L("Mirror H", "Зеркало Г"), OnMirrorHBtn, SetupLeftW[0], "btnMirrorH", IsMirrorHOn?.Invoke() == true);
+				Add(Lang.L("Mirror V", "Зеркало В"), OnMirrorVBtn, SetupLeftW[1], "btnMirrorV", IsMirrorVOn?.Invoke() == true);
+				Add(Lang.L("Shift", "Сдвиг"), OnShiftBtn, SetupLeftW[2], "btnShift", IsVoxelShiftOn?.Invoke() == true);
+				Add((carveState == 2) ? Lang.T("Overlay") : Lang.L("Carve", "В блок"), OnCarveBtn, SetupLeftW[3], "btnCarve", carveState != 0);
 				x = rightX;
-				Add(Lang.L("X-ray", "Просвет"), OnSeeThroughBtn, SetupRightW[0], "btnSeeThrough");
+				Add(Lang.L("X-ray", "Просвет"), OnSeeThroughBtn, SetupRightW[0], "btnSeeThrough", IsSeeThroughOn?.Invoke() == true);
 				Add(Lang.L("Coordinates", "Координаты"), OnCoordsBtn, SetupRightW[1], "btnCoords");
 				if (startStopVisible)
 				{
@@ -476,7 +479,9 @@ public class ProgressHud : HudElement
 			composer.AddStaticCustomDraw(barBounds, DrawProgressBar);
 			foreach (var b in buttons)
 			{
-				composer.AddSmallButton(b.text, b.onClick, b.bounds, EnumButtonStyle.Small, b.key);
+				// A switch that is on is in bold: the only thing that tells "Carve" on from off.
+				CairoFont font = CairoFont.SmallButtonText(EnumButtonStyle.Small);
+				composer.AddButton(b.text, b.onClick, b.bounds, b.on ? font.WithWeight(FontWeight.Bold) : font, EnumButtonStyle.Small, b.key);
 			}
 			Composers["autochisel_hud"] = composer.EndChildElements().Compose();
 		}
@@ -633,9 +638,23 @@ public class ProgressHud : HudElement
 		return true;
 	}
 
+	/// <summary>A switch was clicked: its button may have to change its weight, once the mouse button is up.</summary>
+	private void Redraw()
+	{
+		if (mouseHeld)
+		{
+			deferredRecompose = true;
+		}
+		else
+		{
+			ComposeHud();
+		}
+	}
+
 	private bool OnShiftBtn()
 	{
 		OnVoxelShiftToggleClicked?.Invoke();
+		Redraw();
 		return true;
 	}
 
@@ -648,18 +667,21 @@ public class ProgressHud : HudElement
 	private bool OnMirrorHBtn()
 	{
 		OnMirrorHToggleClicked?.Invoke();
+		Redraw();
 		return true;
 	}
 
 	private bool OnMirrorVBtn()
 	{
 		OnMirrorVToggleClicked?.Invoke();
+		Redraw();
 		return true;
 	}
 
 	private bool OnSeeThroughBtn()
 	{
 		OnSeeThroughToggleClicked?.Invoke();
+		Redraw();
 		return true;
 	}
 

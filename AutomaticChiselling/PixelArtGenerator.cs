@@ -190,6 +190,15 @@ public class PixelArtGenerator : IShapeGenerator
 		}
 	}
 
+	/// <summary>
+	/// Bytes a picture of this many voxels (one layer) takes at its worst moment, with the preview and the saving after
+	/// it (measured at 4096…16384): the picture itself grows with its area, the preview only up to a point.
+	/// </summary>
+	private static double MemoryNeeded(double area)
+	{
+		return area * 42.0 + Math.Min(area, 67e6) * 20.0;
+	}
+
 	public GeneratedShape Generate(Dictionary<string, object> p)
 	{
 		string fileName = p.GetString("file");
@@ -220,6 +229,7 @@ public class PixelArtGenerator : IShapeGenerator
 				return GeneratedShape.Empty(1, 1, 1);
 			}
 			WizzSize(bmp.Width, bmp.Height, maxSize, out int w, out int h);
+			MemoryBudget.NoteNeed(MemoryNeeded((double)w * h));
 			WizzShrink(bmp, w, h, out padW, out padH, out solid, out colour);
 		}
 		catch (OperationCanceledException) { throw; }
@@ -269,20 +279,19 @@ public class PixelArtGenerator : IShapeGenerator
 		else
 		{
 			// No palette: the picture's own colours (Chisel Wizard keeps every colour; a model holds 254).
-			List<int> all = new List<int>();
-			for (int i = 0; i < solid.Length; i++)
+			CountColours(solid, colour, out int[] colours, out int[] amounts);
+			targets = MedianCut(colours, amounts, (backing > 0) ? Math.Min(limit, maxColors - 1) : limit).ToArray();
+			// Looked up once for every colour, not for every voxel.
+			Dictionary<int, int> cache = new Dictionary<int, int>(colours.Length);
+			foreach (int c in colours)
 			{
-				if ((i & 4095) == 0) ModelMemoryWatch.Check();
-				if (solid[i])
-				{
-					all.Add((colour[i].R << 16) | (colour[i].G << 8) | colour[i].B);
-				}
+				if ((cache.Count & 4095) == 0) ModelMemoryWatch.Check();
+				cache[c] = WizzBestFit(targets, new Rgb(c >> 16, (c >> 8) & 0xFF, c & 0xFF));
 			}
-			targets = MedianCut(all, (backing > 0) ? Math.Min(limit, maxColors - 1) : limit).ToArray();
 			for (int i = 0; i < solid.Length; i++)
 			{
 				if ((i & 4095) == 0) ModelMemoryWatch.Check();
-				pick[i] = solid[i] ? WizzBestFit(targets, colour[i]) : -1;
+				pick[i] = solid[i] ? cache[ColourKey(colour[i])] : -1;
 			}
 		}
 		if (!pick.Any(t => t >= 0))

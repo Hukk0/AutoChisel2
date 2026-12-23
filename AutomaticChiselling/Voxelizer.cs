@@ -163,11 +163,17 @@ public static class Voxelizer
 		int sizeZ = Math.Max(1, (int)Math.Ceiling(num6 / num9));
 		long num10 = (long)sizeX * (long)sizeY * sizeZ;
 		long maxImportVoxels = ModSettings.Instance.MaxImportVoxels;
+		double need = MemoryNeeded(mesh, array, num9);
 		if (num10 > maxImportVoxels)
 		{
-			status = Lang.Live("Grid too large ({0}×{1}×{2}, {3:N0} voxels, limit {4:N0}). Lower the resolution or raise \"Max voxels\" in the Settings tab.",
-				"Сетка слишком большая ({0}×{1}×{2}, {3:N0} вокселей, лимит {4:N0}). Уменьшите разрешение или поднимите «Макс. вокселей» во вкладке «Настройки».",
+			MemoryBudget.NoteVoxels(num10);
+			// What raising the limit would cost.
+			MemoryBudget.State memory = MemoryBudget.Now();
+			MemoryBudget.Estimate estimate = need >= MemoryBudget.WorthTelling ? memory.EstimateFor(need) : null;
+			status = Lang.Live("Grid too large: {0}×{1}×{2}, {3:N0} voxels (\"Max voxels\" is {4:N0}). Lower the resolution or raise the limit.",
+				"Сетка слишком большая: {0}×{1}×{2}, {3:N0} вокселей («Макс. вокселей»: {4:N0}). Уменьшите разрешение или поднимите лимит.",
 				sizeX, sizeY, sizeZ, num10, maxImportVoxels);
+			if (estimate != null) status = Lang.Concat(status, () => " " + estimate.Describe());
 			return null;
 		}
 		// Centring in the block envelope only pads the grid: voxels are written at their final place.
@@ -245,7 +251,7 @@ public static class Voxelizer
 			Vox = voxGrid,
 			SamplesPerVoxel = settings.SurfaceSamplesPerVoxel
 		};
-		double need = SurfaceArea(grid) * 60.0; // (measured: with the preview and the saving after it)
+		log?.Invoke($"[obj-import] memory estimate {need / 1048576:N0} MB.");
 		GeneratorTools.CheckBytes(need);
 		BinTriangles(grid);
 		if (num11 > 0 || mesh.HasVertexColors)
@@ -543,18 +549,28 @@ public static class Voxelizer
 		return t.MaterialIdx >= 0 && t.MaterialIdx < mesh.Materials.Count && mesh.Materials[t.MaterialIdx].Dissolve < 0.1f;
 	}
 
-	/// <summary>Area of the mesh in voxels: what the import takes goes by it.</summary>
-	private static double SurfaceArea(Grid g)
+	/// <summary>
+	/// Bytes an import takes at its worst moment, with the preview and the saving after it: goes by the area of the
+	/// mesh in voxels. Measured on two models at 1024…16384 (the real peak is 50–105% of this): the model
+	/// itself grows with the area, the preview only up to a point, a bigger model gets a coarser one.
+	/// </summary>
+	private static double MemoryNeeded(ObjMesh mesh, ObjVec3[] verts, float voxelSize)
+	{
+		double area = SurfaceArea(mesh, verts, voxelSize);
+		return area * 26.0 + Math.Min(area, 56e6) * 32.0;
+	}
+
+	private static double SurfaceArea(ObjMesh mesh, ObjVec3[] verts, float voxelSize)
 	{
 		double sum = 0.0;
-		foreach (ObjTriangle t in g.Mesh.Triangles)
+		foreach (ObjTriangle t in mesh.Triangles)
 		{
-			ObjVec3 a = g.Verts[t.P0], b = g.Verts[t.P1], c = g.Verts[t.P2];
+			ObjVec3 a = verts[t.P0], b = verts[t.P1], c = verts[t.P2];
 			double ux = b.X - a.X, uy = b.Y - a.Y, uz = b.Z - a.Z, vx = c.X - a.X, vy = c.Y - a.Y, vz = c.Z - a.Z;
 			double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
 			sum += Math.Sqrt(nx * nx + ny * ny + nz * nz) / 2.0;
 		}
-		return sum / ((double)g.VoxelSize * g.VoxelSize);
+		return sum / ((double)voxelSize * voxelSize);
 	}
 
 	private static void BinTriangles(Grid g)
@@ -1362,7 +1378,7 @@ public static class Voxelizer
 	/// would give (the box with the widest channel range is split at its middle voxel), but each step
 	/// only touches the distinct colours of one box, and box ranges are computed once.
 	/// </summary>
-	private static byte[][] MedianCutPalette(int[] colors, int[] weights, int maxColors, int defaultRgb)
+	internal static byte[][] MedianCutPalette(int[] colors, int[] weights, int maxColors, int defaultRgb)
 	{
 		byte[][] array = new byte[256][];
 		for (int i = 0; i < 256; i++)

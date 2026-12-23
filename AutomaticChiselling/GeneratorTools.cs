@@ -39,6 +39,7 @@ public static class GeneratorTools
 		}
 		if (solidVoxels > budget)
 		{
+			if (budget == VoxelBudget) MemoryBudget.NoteVoxels(solidVoxels);
 			throw new InvalidOperationException(string.Format(Lang.L("Too many voxels: {0:N0} (limit {1:N0}). Make it hollow or smaller, or raise \"Max voxels\" in the Settings tab.", "Слишком много вокселей: {0:N0} (лимит {1:N0}). Сделайте полым или меньше, либо поднимите «Макс. вокселей» во вкладке «Настройки»."), solidVoxels, budget));
 		}
 	}
@@ -89,18 +90,27 @@ public static class GeneratorTools
 	/// Throws a readable (translated) error when this many more bytes fit neither into the free memory nor into the
 	/// page file behind it. Without it the computer hangs for a long time, and the game with it, before anything fails.
 	/// </summary>
-	internal static void CheckBytes(double need)
+	/// <param name="preview">What the preview takes on top: only told to the player, a model is not refused for it.</param>
+	internal static void CheckBytes(double need, double preview = 0)
 	{
-		if (need < 500e6 || need <= MemoryBudget.Now().Fast)
+		if (preview > 0) MemoryBudget.NoteNeed(need + preview);
+		if (need < MemoryBudget.WorthTelling)
 		{
 			return;
 		}
-		if (MemoryBudget.Swapping && FitsEstimateOrMonitored(need, MemoryBudget.Now()))
+		MemoryBudget.State state = MemoryBudget.Now();
+		if (need <= state.Fast)
+		{
+			MemoryBudget.NoteNeed(need, state);
+			return;
+		}
+		if (MemoryBudget.Swapping && FitsEstimateOrMonitored(need, state))
 		{
 			return; // (looked into already; a collection goes through all the memory, the part in the page file too)
 		}
 		GC.Collect(); // the last big model may still take its place
-		MemoryBudget.State state = MemoryBudget.Now();
+		state = MemoryBudget.Now();
+		MemoryBudget.NoteNeed(need, state);
 		if (need <= state.Fast)
 		{
 			return;
@@ -110,7 +120,9 @@ public static class GeneratorTools
 			MemoryBudget.NoteSwapping();
 			return;
 		}
-		throw new InvalidOperationException(string.Format(Lang.L("Not enough free memory for a model of this size: about {0:0.#} GB is needed, {1:0.#} GB is free together with the page file. Make it smaller.", "Для модели такого размера не хватит свободной памяти: нужно около {0:0.#} ГБ, свободно {1:0.#} ГБ вместе с файлом подкачки. Сделайте её меньше."), need / 1e9, state.All / 1e9));
+		throw new InvalidOperationException(string.Format(state.PageFile
+			? Lang.L("Not enough free memory for a model of this size: about {0:0.#} GB is needed, {1:0.#} GB is free together with the page file. Make it smaller.", "Для модели такого размера не хватит свободной памяти: нужно около {0:0.#} ГБ, свободно {1:0.#} ГБ вместе с файлом подкачки. Сделайте её меньше.")
+			: Lang.L("Not enough free memory for a model of this size: about {0:0.#} GB is needed, {1:0.#} GB is free. Make it smaller.", "Для модели такого размера не хватит свободной памяти: нужно около {0:0.#} ГБ, свободно {1:0.#} ГБ. Сделайте её меньше."), need / (1 << 30), state.All / (1 << 30)));
 	}
 
 	internal static bool FitsEstimateOrMonitored(double need, MemoryBudget.State state)

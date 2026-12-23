@@ -310,74 +310,73 @@ public static class PixelArtCore
 		return (v <= 0f) ? 0 : ((v >= 255f) ? 255 : (int)(v + 0.5f));
 	}
 
-	/// <summary>Median cut: up to maxColors average colours of the picture.</summary>
-	public static List<Rgb> MedianCut(List<int> allColors, int maxColors)
+	/// <summary>
+	/// Every colour of the picture once (as RRGGBB) and how many solid voxels have it. A picture has far
+	/// fewer colours than voxels: a few hundred thousand among 268 million at the largest size.
+	/// </summary>
+	public static void CountColours(bool[] solid, Rgb[] colour, out int[] colours, out int[] counts)
 	{
+		if (solid.Length < 1 << 20)
+		{
+			// Small pictures are made again at every change of a setting: no tables of 16 million entries for them.
+			Dictionary<int, int> few = new Dictionary<int, int>();
+			for (int i = 0; i < solid.Length; i++)
+			{
+				if ((i & 4095) == 0) ModelMemoryWatch.Check();
+				if (solid[i])
+				{
+					int c = ColourKey(colour[i]);
+					few.TryGetValue(c, out int n);
+					few[c] = n + 1;
+				}
+			}
+			colours = new int[few.Count];
+			counts = new int[few.Count];
+			few.Keys.CopyTo(colours, 0);
+			few.Values.CopyTo(counts, 0);
+			return;
+		}
+		int[] table = new int[1 << 24];
+		int distinct = 0;
+		for (int i = 0; i < solid.Length; i++)
+		{
+			if ((i & 65535) == 0) ModelMemoryWatch.Check();
+			if (solid[i] && table[ColourKey(colour[i])]++ == 0)
+			{
+				distinct++;
+			}
+		}
+		colours = new int[distinct];
+		counts = new int[distinct];
+		int d = 0;
+		for (int c = 0; c < table.Length; c++)
+		{
+			if (table[c] != 0)
+			{
+				colours[d] = c;
+				counts[d++] = table[c];
+			}
+		}
+	}
+
+	/// <summary>The colour as one number, RRGGBB.</summary>
+	public static int ColourKey(Rgb c)
+	{
+		return (c.R << 16) | (c.G << 8) | c.B;
+	}
+
+	/// <summary>
+	/// Median cut: up to maxColors (254 at most) average colours of the picture, from <see cref="CountColours"/>.
+	/// The same cut mesh import makes.
+	/// </summary>
+	public static List<Rgb> MedianCut(int[] colours, int[] counts, int maxColors)
+	{
+		byte[][] palette = Voxelizer.MedianCutPalette(colours, counts, maxColors, 0);
 		List<Rgb> result = new List<Rgb>();
-		if (allColors.Count == 0)
+		// (slot 0 is empty and 255 the base block; without any colour the slots hold a grey)
+		for (int i = 1; i <= maxColors && i < 255 && colours.Length > 0 && palette[i] != null; i++)
 		{
-			return result;
-		}
-		List<List<int>> boxes = new List<List<int>> { allColors };
-		while (boxes.Count < maxColors)
-		{
-			ModelMemoryWatch.Check();
-			int bestBox = -1;
-			int bestRange = 0;
-			int bestAxis = 0;
-			for (int j = 0; j < boxes.Count; j++)
-			{
-				List<int> box = boxes[j];
-				if (box.Count <= 1)
-				{
-					continue;
-				}
-				int rMin = 255, rMax = 0, gMin = 255, gMax = 0, bMin = 255, bMax = 0;
-				for (int i = 0; i < box.Count; i++)
-				{
-					if ((i & 65535) == 0) ModelMemoryWatch.Check();
-					int c = box[i];
-					int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-					rMin = Math.Min(rMin, r); rMax = Math.Max(rMax, r);
-					gMin = Math.Min(gMin, g); gMax = Math.Max(gMax, g);
-					bMin = Math.Min(bMin, b); bMax = Math.Max(bMax, b);
-				}
-				int range = rMax - rMin, axis = 0;
-				if (gMax - gMin > range) { range = gMax - gMin; axis = 1; }
-				if (bMax - bMin > range) { range = bMax - bMin; axis = 2; }
-				if (range > bestRange)
-				{
-					bestRange = range;
-					bestBox = j;
-					bestAxis = axis;
-				}
-			}
-			if (bestBox < 0)
-			{
-				break;
-			}
-			List<int> split = boxes[bestBox];
-			int shift = 16 - bestAxis * 8;
-			split.Sort((x, y) => ((x >> shift) & 0xFF).CompareTo((y >> shift) & 0xFF));
-			ModelMemoryWatch.Check();
-			int half = split.Count / 2;
-			boxes[bestBox] = split.GetRange(0, half);
-			boxes.Add(split.GetRange(half, split.Count - half));
-		}
-		foreach (List<int> box in boxes)
-		{
-			if (box.Count == 0)
-			{
-				continue;
-			}
-			long r = 0, g = 0, b = 0;
-			foreach (int c in box)
-			{
-				r += (c >> 16) & 0xFF;
-				g += (c >> 8) & 0xFF;
-				b += c & 0xFF;
-			}
-			result.Add(new Rgb((int)(r / box.Count), (int)(g / box.Count), (int)(b / box.Count)));
+			result.Add(new Rgb(palette[i][0], palette[i][1], palette[i][2]));
 		}
 		return result;
 	}

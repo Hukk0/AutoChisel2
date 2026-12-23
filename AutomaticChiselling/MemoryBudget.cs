@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Microsoft.Win32;
 
 namespace AutomaticChiselling;
@@ -26,6 +27,81 @@ internal static class MemoryBudget
 		public volatile bool LowRam;
 		public volatile bool Paused;
 		public int Status => Paused ? 3 : LowRam ? 2 : MayPage ? 1 : 0;
+
+		/// <summary>What the model was reckoned to take (null while nobody knows).</summary>
+		public volatile Estimate Need;
+
+		/// <summary>What the process has taken since the start of the job, looked at now and then.</summary>
+		public volatile Estimate Used;
+
+		/// <summary>The limit of voxels that would have let this model through (0 = it was not stopped by the limit).</summary>
+		public long VoxelsWanted;
+
+		internal double PrivateAtStart;
+
+		/// <summary>Changes when the text of <see cref="Note"/> is worth drawing again.</summary>
+		public int NoteKey => HashCode.Combine(Status, Need, (int)((Used?.Bytes ?? 0) / (0.5 * GB)));
+
+		/// <summary>What to tell the player about the memory while the model is made (empty: nothing).</summary>
+		public string Note()
+		{
+			Estimate need = Need, used = Used;
+			string note = need != null ? " " + need.Describe()
+				: used?.Bytes >= 0.5 * GB ? " " + string.Format(Lang.L("{0:0.0} GB of memory taken so far, {1:0.0} GB of RAM is free.", "Уже занято {0:0.0} ГБ памяти, свободно {1:0.0} ГБ ОЗУ."), used.Bytes / GB, used.Free / GB)
+				: "";
+			return note + Status switch
+			{
+				3 => Lang.L(" Paused while waiting for memory.", " Пауза. Ждём освобождения памяти."),
+				2 => Lang.L(" Low free RAM. Processing may slow down.", " Мало свободной ОЗУ. Расчёт может замедлиться."),
+				1 when need == null => used?.PageFile == true
+					? Lang.L(" RAM is almost full, a part of the model goes to the page file.", " ОЗУ почти заполнена, часть модели уйдёт в файл подкачки.")
+					: Lang.L(" RAM is almost full.", " ОЗУ почти заполнена."),
+				_ => ""
+			};
+		}
+	}
+
+	/// <summary>
+	/// An amount of memory, next to what there was at that moment: RAM a model may take, and the same with the page file
+	/// (never spoken of on a computer without one).
+	/// </summary>
+	internal sealed record Estimate(double Bytes, double Free, double All, bool PageFile)
+	{
+		public string Describe()
+		{
+			return string.Format(Bytes <= Free
+				? Lang.L("Needs about {0:0.0} GB of memory, {1:0.0} GB of RAM is available.", "Нужно около {0:0.0} ГБ памяти, доступно {1:0.0} ГБ ОЗУ.")
+				: !PageFile
+				? Lang.L("Needs about {0:0.0} GB of memory, but only {1:0.0} GB of RAM is available. The model may not fit.", "Нужно около {0:0.0} ГБ памяти, а доступно только {1:0.0} ГБ ОЗУ. Модель может не поместиться.")
+				: Bytes <= All
+				? Lang.L("Needs about {0:0.0} GB of memory, but only {1:0.0} GB of RAM is available. The rest goes to the page file, which is much slower.", "Нужно около {0:0.0} ГБ памяти, а доступно только {1:0.0} ГБ ОЗУ. Остальное уйдёт в файл подкачки, это заметно медленнее.")
+				: Lang.L("Needs about {0:0.0} GB of memory, more than the {2:0.0} GB available together with the page file.", "Нужно около {0:0.0} ГБ памяти. Это больше, чем доступно вместе с файлом подкачки: {2:0.0} ГБ."),
+				Bytes / GB, Free / GB, All / GB);
+		}
+	}
+
+	/// <summary>Smaller models are not worth a word about memory.</summary>
+	internal const double WorthTelling = 500e6;
+
+	/// <summary>The model being made is reckoned to take this much more memory; the player sees it while waiting.</summary>
+	internal static void NoteNeed(double bytes, State? state = null)
+	{
+		// (an estimate made again and again while the model grows: only a clearly larger one replaces the first)
+		if (bytes < WorthTelling || current.Value is not { } job || bytes <= (job.Need?.Bytes ?? 0) * 1.1)
+		{
+			return;
+		}
+		State s = state ?? Now();
+		job.Need = s.EstimateFor(bytes);
+	}
+
+	/// <summary>The model was refused by the "Max voxels" limit and needs this one.</summary>
+	internal static void NoteVoxels(long wanted)
+	{
+		if (current.Value is { } job)
+		{
+			Volatile.Write(ref job.VoxelsWanted, wanted);
+		}
 	}
 
 	private static readonly System.Threading.AsyncLocal<Job> current = new();
@@ -36,6 +112,7 @@ internal static class MemoryBudget
 	/// <summary>A new model is begun.</summary>
 	public static void Begin(Job job)
 	{
+		job.PrivateAtStart = PrivateBytes();
 		current.Value = job;
 		ModelMemoryWatch.Bind(job);
 	}
@@ -60,6 +137,12 @@ internal static class MemoryBudget
 		public double CommitLimit;
 		public bool SystemManaged;
 
+		/// <summary>There is a page file (swap), or the system may make one.</summary>
+		public bool PageFile;
+
+		/// <summary>What this process has taken, in the RAM or out of it.</summary>
+		public double Private;
+
 		/// <summary>How much of this process is out of the RAM already.</summary>
 		public double PagedOut;
 
@@ -69,6 +152,8 @@ internal static class MemoryBudget
 		/// <summary>Free for a model with the page file.</summary>
 		public readonly double All => Math.Max(0, SystemManaged ? Promise - GB :
 			Math.Min(0.9 * Promise - GB, 0.85 * RamFree + Math.Max(0, MaxPaged(Ram) - PagedOut)));
+
+		public readonly Estimate EstimateFor(double bytes) => new Estimate(bytes, Fast, All, PageFile);
 	}
 
 	/// <summary>As much again as there is RAM.</summary>
@@ -88,9 +173,11 @@ internal static class MemoryBudget
 				if (all <= s.Ram * 0.95)
 				{
 					s.SystemManaged = false;
+					s.PageFile = false;
 					s.Promise = Math.Min(s.Promise, Math.Max(0, all - GC.GetTotalMemory(false)));
 				}
-				s.PagedOut = Math.Max(0, PrivateBytes() - Environment.WorkingSet);
+				s.Private = PrivateBytes();
+				s.PagedOut = Math.Max(0, s.Private - Environment.WorkingSet);
 				return s;
 			}
 		}
@@ -131,6 +218,7 @@ internal static class MemoryBudget
 		}
 		v.TryGetValue("SwapFree", out double swap);
 		s.Promise = s.RamFree + swap;
+		s.PageFile = swap > 0;
 		return true;
 	}
 
@@ -158,7 +246,10 @@ internal static class MemoryBudget
 		// "PageFile" here is RAM and page files together.
 		s.CurrentCommitFree = m.AvailPageFile;
 		s.CommitLimit = m.TotalPageFile;
-		s.Promise = m.AvailPageFile + PageFileGrowth(m.TotalPhys, Math.Max(0, (double)m.TotalPageFile - m.TotalPhys), out s.SystemManaged);
+		double now = Math.Max(0, (double)m.TotalPageFile - m.TotalPhys);
+		double growth = PageFileGrowth(m.TotalPhys, now, out s.SystemManaged);
+		s.Promise = m.AvailPageFile + growth;
+		s.PageFile = now + growth > 0;
 		return true;
 	}
 

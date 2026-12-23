@@ -64,6 +64,11 @@ public class ChiselConveyor
 
     private string lastWrongSideMessage = null;
 
+    /// <summary>The turned material the run is waiting for (survival, exact turns).</summary>
+    private AssetLocation neededTurn;
+
+    private bool turnHintShown;
+
     private bool mouseBusy = false;
 
     private float opsPerSecond = 40f;
@@ -98,6 +103,16 @@ public class ChiselConveyor
     private Dictionary<BlockPos, Dictionary<byte, byte>> blockPaletteToMatIdx = new Dictionary<BlockPos, Dictionary<byte, byte>>();
 
     private HashSet<BlockPos> materialsInitialized = new HashSet<BlockPos>();
+
+    /// <summary>Slabs and stairs whose own material needs more quota than the block brings: how much, by position.</summary>
+    private readonly Dictionary<BlockPos, int> baseQuotaNeeded = new Dictionary<BlockPos, int>();
+
+    /// <summary>
+    /// Survival: slabs and stairs that needed a second item of their material while the player only carries it turned
+    /// another way (they always drop in one turn). The corrective pass fills the voxels still missing with the
+    /// carried turn: Slot is where it is in the block, For the slot it stands in for.
+    /// </summary>
+    private readonly Dictionary<BlockPos, (byte Slot, byte For)> standInSlots = new Dictionary<BlockPos, (byte, byte)>();
 
     private readonly Dictionary<BlockPos, long> materialsSentMs = new Dictionary<BlockPos, long>();
 
@@ -557,7 +572,10 @@ public class ChiselConveyor
         verificationAttempts = 0;
         lastVerifyGapCount = int.MaxValue;
         SetupCarveMonoMappingIfNeeded();
+        RefreshCarriedExact();
         confirmedChiselBlocks.Clear();
+        refusedBlocks.Clear();
+        timeoutsInARow = 0;
         pendingConversions.Clear();
         materialsInitialized.Clear();
         materialsSentMs.Clear();
@@ -717,7 +735,10 @@ public class ChiselConveyor
         verificationAttempts = 0;
         lastVerifyGapCount = int.MaxValue;
         SetupCarveMonoMappingIfNeeded();
+        RefreshCarriedExact();
         confirmedChiselBlocks.Clear();
+        refusedBlocks.Clear();
+        timeoutsInARow = 0;
         pendingConversions.Clear();
         materialsInitialized.Clear();
         materialsSentMs.Clear();
@@ -803,6 +824,8 @@ public class ChiselConveyor
         hammerMissing = false;
         lastMissingMaterialName = null;
         lastWrongSideMessage = null;
+        neededTurn = null;
+        turnHintShown = false;
         mouseBusy = false;
         lastSentMs = 0L;
         // Breaks sent before the pause get a fresh wait instead of being counted as failed right away.
@@ -886,6 +909,8 @@ public class ChiselConveyor
         }
         operationQueue = new List<ChiselOperation>();
         deferredOps = new List<ChiselOperation>();
+        baseQuotaNeeded.Clear();
+        standInSlots.Clear();
         blocksToBreak = new List<BlockPos>();
         IReadOnlyDictionary<BlockPos, VoxelBlockData> voxelBlocks = GoalBlocks();
         if (ModSettings.Instance.BreakExtraBlocks)
@@ -971,6 +996,7 @@ public class ChiselConveyor
         }
         List<ChiselOperation>[] opsPer = new List<ChiselOperation>[ordered.Count];
         List<ChiselOperation>[] deferredPer = new List<ChiselOperation>[ordered.Count];
+        int[] baseQuota = new int[ordered.Count];
         byte baseIdx = b;
         HashSet<byte> mapped = hashSet2;
         Parallel.For(0, ordered.Count, delegate (int i)
@@ -982,8 +1008,16 @@ public class ChiselConveyor
                 ComputeBlockOps(ordered[i].Key, ordered[i].Value, list, list2, baseIdx, mapped, palette, sameBlockCanon, sameAsBase[i], initShape[i]);
                 opsPer[i] = list;
                 deferredPer[i] = list2;
+                baseQuota[i] = BaseQuotaNeeded(list, initShape[i], baseIdx);
             }
         });
+        for (int i = 0; i < baseQuota.Length; i++)
+        {
+            if (baseQuota[i] > 0)
+            {
+                baseQuotaNeeded[ordered[i].Key] = baseQuota[i];
+            }
+        }
         int plainBlocks = 0, plainOps = 0, chiselBlocks = 0, chiselOps = 0;
         diffPerVoxelBlocks = 0;
         // Sized at once: growing by doubling took up to three times the queue's own memory for a moment.
@@ -1419,6 +1453,51 @@ public class ChiselConveyor
             byte idx = s.IsRemove ? (byte)0 : (s.Class == BaseClass ? baseIdx : (byte)s.Class);
             ops.Add(new ChiselOperation(blockPos, s.X, s.Y, s.Z, s.Size, s.IsRemove, idx));
         }
+    }
+
+    /// <summary>
+    /// The most quota the strokes of a slab or stairs ask of the block's own material: at every "add" stroke the game
+    /// wants the voxels of that material already there plus the whole cube of the stroke. 0 when what the block
+    /// brings (its own shape) is enough.
+    /// </summary>
+    private static int BaseQuotaNeeded(List<ChiselOperation> ops, bool[] initShape, byte baseIdx)
+    {
+        if (initShape == null)
+        {
+            return 0;
+        }
+        bool[] own = (bool[])initShape.Clone();
+        int brought = 0;
+        foreach (bool v in own)
+        {
+            brought += v ? 1 : 0;
+        }
+        int have = brought;
+        int peak = 0;
+        foreach (ChiselOperation op in ops)
+        {
+            bool adds = !op.IsRemove && op.PaletteIdx == baseIdx;
+            if (adds)
+            {
+                peak = Math.Max(peak, have + op.BrushSize * op.BrushSize * op.BrushSize);
+            }
+            for (int x = op.X; x < op.X + op.BrushSize; x++)
+            {
+                for (int y = op.Y; y < op.Y + op.BrushSize; y++)
+                {
+                    for (int z = op.Z; z < op.Z + op.BrushSize; z++)
+                    {
+                        int i = (x * 16 + y) * 16 + z;
+                        if (own[i] != adds)
+                        {
+                            own[i] = adds;
+                            have += adds ? 1 : -1;
+                        }
+                    }
+                }
+            }
+        }
+        return peak > brought ? peak : 0;
     }
 
     /// <summary>Target class of every voxel, picked the same way the colouring pass does (incl. the 254-colour cap).</summary>
@@ -1931,9 +2010,14 @@ public class ChiselConveyor
             if (lastChiseledBlock == null || !lastChiseledBlock.Equals(chiselOperation.Block))
             {
                 Block block2 = capi.World.BlockAccessor.GetBlock(chiselOperation.Block);
-                if (block2 == null || block2.BlockId == 0)
+                bool air = block2 == null || block2.BlockId == 0;
+                if (!air && !refusedBlocks.ContainsKey(chiselOperation.Block) && CannotChisel(chiselOperation.Block, block2))
                 {
-                    skippedAirBlocks++;
+                    Refuse(chiselOperation.Block);
+                }
+                if (air || refusedBlocks.ContainsKey(chiselOperation.Block))
+                {
+                    skippedAirBlocks += air ? 1 : 0;
                     BlockPos block3 = chiselOperation.Block;
                     while (currentIndex < operationQueue.Count && operationQueue[currentIndex].Block.Equals(block3))
                     {
@@ -1941,7 +2025,22 @@ public class ChiselConveyor
                     }
                     continue;
                 }
+                if (CursorHoldsBlock())
+                {
+                    stall = StallLocal;
+                    break;
+                }
+                // A chisel block whose data hasn't come (or that has none): a stroke at it makes the server throw too.
+                if (block2 is BlockMicroBlock && !ServerHasChiselBlock(chiselOperation.Block))
+                {
+                    stall = StallLocal;
+                    break;
+                }
                 EnsureChiselBlock(chiselOperation.Block);
+                if (!capi.IsSinglePlayer)
+                {
+                    ConvertAhead(elapsedMilliseconds);
+                }
                 lastChiseledBlock = chiselOperation.Block;
                 lastToolMode = -1;
                 if (!EnsureMaterialsForBlock(chiselOperation.Block))
@@ -1961,6 +2060,11 @@ public class ChiselConveyor
                 break;
             }
             chiselOperation = operationQueue[currentIndex];
+            if (chiselOperation.ToolMode != lastToolMode && CursorHoldsBlock())
+            {
+                stall = StallLocal;
+                break;
+            }
             EnsureToolMode(chiselOperation.ToolMode, chiselOperation.Block);
             SendChiselPacket(materialIdx: (byte)(chiselOperation.IsRemove ? 1 : ResolveAddMatIdx(chiselOperation)), pos: chiselOperation.Block, x: chiselOperation.X, y: chiselOperation.Y, z: chiselOperation.Z, isRemove: chiselOperation.IsRemove, brushSize: chiselOperation.BrushSize);
             currentIndex++;
@@ -2458,6 +2562,16 @@ public class ChiselConveyor
             capi.Logger.Warning($"[AutoChisel] {PartialUnplannable} slabs/stairs were left uncut: the model has nothing inside their half.");
             PartialUnplannable = 0;
         }
+        if (refusedBlocks.Count > 0)
+        {
+            KeyValuePair<BlockPos, string> r = refusedBlocks.First();
+            string names = string.Join(", ", refusedBlocks.Values.Distinct().Take(3));
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L(
+                "{0} blocks were skipped: what stands there can't be chiselled, or the place is protected ({1}), e.g. at {2}, {3}, {4}. Replace them with chisellable blocks and press Start again.",
+                "Пропущено блоков: {0} — там стоит то, что нельзя чизлить, или место защищено ({1}), например {2}, {3}, {4}. Замените их на обычные блоки и нажмите Старт ещё раз."), refusedBlocks.Count, names, r.Key.X, r.Key.Y, r.Key.Z));
+            capi.Logger.Warning($"[AutoChisel] {refusedBlocks.Count} blocks can't be chiselled: " + string.Join("; ", refusedBlocks.Take(20).Select(b => b.Value + " " + b.Key)));
+            stuck.RemoveAll(refusedBlocks.ContainsKey);
+        }
         if (stuck.Count == 0)
         {
             return;
@@ -2575,6 +2689,7 @@ public class ChiselConveyor
     /// <summary>Copies the real blocks in scope (main thread only, the world is not safe to read from other threads).</summary>
     private List<BlockSnapshot> TakeSnapshots()
     {
+        RefreshCarriedExact();
         List<BlockSnapshot> snaps = new List<BlockSnapshot>();
         lastScanNotChiselled.Clear();
         IReadOnlyDictionary<BlockPos, VoxelBlockData> dictionary = myVox?.GetVoxelBlocksReadOnly();
@@ -2868,6 +2983,23 @@ public class ChiselConveyor
         BlockPos blockPos = snap.Pos;
         VoxelBlockData goalData = snap.Goal;
         DecodeCuboids(snap.Cuboids, out bool[,,] voxels, out byte[,,] materials);
+        if (materials != null && standInSlots.TryGetValue(blockPos, out (byte Slot, byte For) standIn))
+        {
+            // The other turn put in for want of the right one is as good as it gets: not a wrong material.
+            for (int x = 0; x < 16; x++)
+            {
+                for (int y = 0; y < 16; y++)
+                {
+                    for (int z = 0; z < 16; z++)
+                    {
+                        if (voxels[x, y, z] && materials[x, y, z] == standIn.Slot)
+                        {
+                            materials[x, y, z] = standIn.For;
+                        }
+                    }
+                }
+            }
+        }
         // Read-only here: nothing writes this map while a scan runs (the conveyor ticker is stopped).
         blockPaletteToMatIdx.TryGetValue(blockPos, out Dictionary<byte, byte> value);
         HashSet<byte> hashSet = null;
@@ -3141,7 +3273,8 @@ public class ChiselConveyor
                     return (byte)i;
                 }
             }
-            for (int j = 1; j < blockIds.Length && j < 255; j++)
+            bool exactTurn = ModSettings.Instance.ExactMaterialTurn;
+            for (int j = 1; j < blockIds.Length && j < 255 && !exactTurn; j++)
             {
                 if (blockIds[j] != 0)
                 {
@@ -3151,6 +3284,19 @@ public class ChiselConveyor
                         return (byte)j;
                     }
                 }
+            }
+            // Survival only: another turn of the block that the conveyor put in for a turn the player doesn't carry.
+            bool creativeNow = capi.World.Player?.WorldData?.CurrentGameMode == EnumGameMode.Creative;
+            for (int j = 0; j < blockIds.Length && j < 255 && !exactTurn; j++)
+            {
+                if (blockIds[j] != 0 && !creativeNow && (IsOtherSlabTurn(block, capi.World.GetBlock(blockIds[j])) || (j > 0 && IsSameFamily(block, capi.World.GetBlock(blockIds[j])))))
+                {
+                    return (byte)j;
+                }
+            }
+            if (blockIds.Length != 0 && blockIds[0] != 0 && !exactTurn && !creativeNow && BaseTurnWillDo(block, capi.World.GetBlock(blockIds[0])))
+            {
+                return 0;
             }
         }
         if (blockIds == null && blockMap != null && blockMap.TryGetValue(goalPalette, out var value))
@@ -3254,6 +3400,117 @@ public class ChiselConveyor
         rockGuard.Clear();
     }
 
+    /// <summary>Positions left out of the run: what stands there never becomes a chisel block (block name for the report).</summary>
+    private readonly Dictionary<BlockPos, string> refusedBlocks = new Dictionary<BlockPos, string>();
+
+    /// <summary>
+    /// The block standing at the position can't be chiselled (a ladder, a machine…): the game's own test, the one the
+    /// server uses too. A material sent for such a block makes the server throw, and a dedicated one kicks for it.
+    /// </summary>
+    private bool CannotChisel(BlockPos pos, Block block)
+    {
+        if (block is BlockChisel)
+        {
+            return false;   // its data may still be on the way: ServerHasChiselBlock waits for it
+        }
+        try
+        {
+            return !ItemChisel.IsChiselingAllowedFor(capi, pos, block, capi.World.Player);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void Refuse(BlockPos pos)
+    {
+        Block block = capi.World.BlockAccessor.GetBlock(pos);
+        refusedBlocks[pos.Copy()] = block is BlockMicroBlock ? Lang.L("empty chisel block", "пустой чизл-блок") : SafeBlockName(block);
+        beWaitSinceMs.Remove(pos);
+    }
+
+    /// <summary>
+    /// The server has a chisel block here, so a material can be added. One without its data has no voxels (the game
+    /// shows its material as granite) and makes the server throw as well. Anything else there makes the server throw
+    /// (ItemChisel.SetToolMode doesn't check), and a dedicated server kicks the player. In singleplayer nobody is
+    /// kicked and the conversion is handled first, so nothing waits. After the time limit the block is given up.
+    /// </summary>
+    private bool ServerHasChiselBlock(BlockPos pos)
+    {
+        if (capi.World.BlockAccessor.GetBlockEntity(pos) is BlockEntityChisel { BlockIds: { Length: > 0 }, VoxelCuboids: { Count: > 0 } })
+        {
+            if (beWaitSinceMs.Remove(pos, out long waited))
+            {
+                Diag("chisel block " + pos + " came from the server after " + (capi.ElapsedMilliseconds - waited) + " ms");
+            }
+            timeoutsInARow = 0;
+            return true;
+        }
+        if (capi.IsSinglePlayer && !(capi.World.BlockAccessor.GetBlock(pos) is BlockMicroBlock))
+        {
+            return true;
+        }
+        long now = capi.ElapsedMilliseconds;
+        if (!beWaitSinceMs.TryGetValue(pos, out long since))
+        {
+            beWaitSinceMs[pos.Copy()] = now;
+            ConvertAhead(now);
+        }
+        // After two refusals in a row (somebody's claim) the next ones are not waited for that long.
+        else if (now - Math.Max(since, lastLagMs) > (timeoutsInARow >= 2 ? 1500L : capi.IsSinglePlayer ? 4000L : 8000L))
+        {
+            timeoutsInARow++;
+            Refuse(pos);
+        }
+        return false;
+    }
+
+    private int timeoutsInARow;
+
+    private const int MaxBlocksAhead = 64;
+
+    private List<ChiselOperation> aheadQueue;
+
+    private int aheadIndex;
+
+    /// <summary>
+    /// On a server the blocks of about the next second of work are turned into chisel blocks in advance, so that each
+    /// is confirmed by the time its turn comes and only the first one waits for the round trip.
+    /// </summary>
+    private void ConvertAhead(long now)
+    {
+        if (!ReferenceEquals(aheadQueue, operationQueue) || aheadIndex < currentIndex || aheadIndex > operationQueue.Count)
+        {
+            aheadQueue = operationQueue;
+            aheadIndex = currentIndex;
+        }
+        int end = (int)Math.Min(operationQueue.Count, currentIndex + Math.Max(256L, (long)opsPerSecond));
+        BlockPos last = null;
+        for (int sent = 0; aheadIndex < end && sent < MaxBlocksAhead; aheadIndex++)
+        {
+            BlockPos pos = operationQueue[aheadIndex].Block;
+            if (last != null && pos.Equals(last))
+            {
+                continue;
+            }
+            last = pos;
+            if (confirmedChiselBlocks.Contains(pos) || refusedBlocks.ContainsKey(pos))
+            {
+                continue;
+            }
+            Block block = capi.World.BlockAccessor.GetBlock(pos);
+            if (block == null || block.Id == 0 || block is BlockMicroBlock
+                || !IsBlockInReach(pos, ServerReach.ChiselOpSlack(capi, pos)) || CannotChisel(pos, block))
+            {
+                continue;
+            }
+            EnsureChiselBlock(pos);
+            beWaitSinceMs[pos.Copy()] = now;
+            sent++;
+        }
+    }
+
     private void EnsureChiselBlock(BlockPos pos)
     {
         if (confirmedChiselBlocks.Contains(pos))
@@ -3274,6 +3531,28 @@ public class ChiselConveyor
             pendingConversions.Enqueue((pos, capi.ElapsedMilliseconds));
         }
         confirmedChiselBlocks.Add(pos);
+    }
+
+    /// <summary>
+    /// A block on the cursor: for the server a tool mode packet then means "add this material", so nothing is sent
+    /// until it is put away.
+    /// </summary>
+    private bool CursorHoldsBlock()
+    {
+        ItemSlot cursor = capi.World.Player.InventoryManager?.MouseItemSlot;
+        if (cursor?.Itemstack?.Block == null)
+        {
+            SetMouseBusy(busy: false);
+            return false;
+        }
+        if (capi.World.Player.WorldData?.CurrentGameMode == EnumGameMode.Creative
+            && capi.World.Player.InventoryManager.GetOwnInventory("mouse") is InventoryBase mouse)
+        {
+            DiscardMouseSlotViaCreativeBlackHole(mouse, cursor);
+            return true;
+        }
+        SetMouseBusy(busy: true);
+        return true;
     }
 
     private void EnsureToolMode(int toolMode, BlockPos pos)
@@ -3591,9 +3870,9 @@ public class ChiselConveyor
             Mode = 0,
             BlockType = block.BlockId,
             OnBlockFace = BlockFacing.UP.Index,
-            HitX = 50000000L,
-            HitY = 50000000L,
-            HitZ = 50000000L,
+            HitX = BlockBuilder.HitCenter,
+            HitY = BlockBuilder.HitCenter,
+            HitZ = BlockBuilder.HitCenter,
             SelectionBoxIndex = 0,
             DidOffset = 0
         };
@@ -3699,6 +3978,156 @@ public class ChiselConveyor
         }
     }
 
+    /// <summary>
+    /// The same slab turned another way ("rot" variant): its texture is the same, the chisel cuts the shape, so as a
+    /// material it stands in for the turn the model asks for. Players only ever carry one turn of a slab.
+    /// </summary>
+    private static bool IsOtherSlabTurn(Block need, Block have)
+    {
+        if (need?.Variant == null || have?.Variant == null || need.Id == have.Id)
+        {
+            return false;
+        }
+        if (!need.Variant.TryGetValue("rot", out string _) || !have.Variant.TryGetValue("rot", out string haveRot))
+        {
+            return false;
+        }
+        return need.CodeWithVariant("rot", haveRot).Equals(have.Code);
+    }
+
+    /// <summary>
+    /// Survival: the slab or stairs the player carries instead of <paramref name="need"/> — the same block turned
+    /// another way. Null when the right turn is carried, nothing of the kind is, or the settings want exact turns.
+    /// </summary>
+    private Block CarriedOtherTurn(Block need)
+    {
+        if (need?.Code == null || ModSettings.Instance.ExactMaterialTurn || capi.World.Player?.WorldData?.CurrentGameMode == EnumGameMode.Creative || FindInventorySlotWithBlock(need.Code) != null)
+        {
+            return null;
+        }
+        foreach (string name in new[] { "hotbar", "backpack" })
+        {
+            IInventory inv = capi.World.Player?.InventoryManager?.GetOwnInventory(name);
+            if (inv == null)
+            {
+                continue;
+            }
+            foreach (ItemSlot slot in inv)
+            {
+                Block b = slot?.Itemstack?.Block;
+                // A chisel block of one material counts as that material.
+                if (b is BlockMicroBlock)
+                {
+                    b = (BlockColorPicker.TryGetChiselStackMaterials(slot.Itemstack, out List<int> ids) && ids.Count == 1) ? capi.World.GetBlock(ids[0]) : null;
+                }
+                if (b != null && b.Id != need.Id && IsSameFamily(need, b) && FindInventorySlotWithBlock(b.Code) != null)
+                {
+                    return b;
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Blocks of the model the player carries in the very turn it asks for (null = not looked yet). Replaced as a whole
+    /// on the main thread, read by the background scans.
+    /// </summary>
+    private volatile HashSet<int> carriedExact;
+
+    private void RefreshCarriedExact()
+    {
+        MaterialMapping mapping = ActiveMapping;
+        if (mapping == null || ModSettings.Instance.ExactMaterialTurn)
+        {
+            carriedExact = null;
+            return;
+        }
+        HashSet<int> ids = new HashSet<int>();
+        foreach (string code in new HashSet<string>(mapping.Assignments.Values))
+        {
+            Block b = string.IsNullOrEmpty(code) ? null : capi.World.GetBlock(new AssetLocation(code));
+            if (b != null && b.Id != 0 && FindInventorySlotWithBlock(b.Code) != null)
+            {
+                ids.Add(b.Id);
+            }
+        }
+        carriedExact = ids;
+    }
+
+    /// <summary>
+    /// Survival with the exact turn off: the block's own material (slot 0) is the wanted one turned another way, and
+    /// the player has none in the right turn. It stays as it is instead of asking for more of the same material.
+    /// Slabs and stairs have rules of their own (they bring less than a block).
+    /// </summary>
+    private bool BaseTurnWillDo(Block need, Block own)
+    {
+        HashSet<int> exact = carriedExact;
+        return exact != null && need != null && own != null && need.Id != own.Id && !exact.Contains(need.Id) && IsSameFamily(need, own)
+            && need.Attributes?.IsTrue("chiselShapeFromCollisionBox") != true && own.Attributes?.IsTrue("chiselShapeFromCollisionBox") != true;
+    }
+
+    /// <summary>The same block, whichever way each is turned.</summary>
+    private static bool IsSameFamily(Block a, Block b)
+    {
+        return a?.Code != null && b?.Code != null && a.FirstCodePart() == b.FirstCodePart() && BlockBuilder.FamilyKey(a) == BlockBuilder.FamilyKey(b);
+    }
+
+    /// <summary>The model itself asks for this block at the position (one of its palette indices there).</summary>
+    private bool GoalUses(IEnumerable<byte> palette, Block block)
+    {
+        foreach (byte p in palette)
+        {
+            if (ActiveMapping != null && ActiveMapping.TryGet(p, out var loc) && block.Code.Equals(loc))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static readonly string[] SlabTurns = new string[6] { "down", "up", "north", "east", "south", "west" };
+
+    /// <summary>
+    /// In survival, a slab material the player doesn't carry in this turn: another turn of it already in the block
+    /// (slot, turned = null), or another turn the player has (turned = that block, to be added).
+    /// </summary>
+    private bool SlabTurnToUse(Dictionary<int, byte> idToSlot, Block need, out Block turned, out byte slot)
+    {
+        turned = null;
+        slot = 0;
+        if (need?.Variant == null || !need.Variant.ContainsKey("rot"))
+        {
+            return false;
+        }
+        // Only when the asked turn can't be had: a turned slab may show its texture turned (rotateSides).
+        if (ModSettings.Instance.ExactMaterialTurn || capi.World.Player?.WorldData?.CurrentGameMode == EnumGameMode.Creative || FindInventorySlotWithBlock(need.Code) != null)
+        {
+            return false;
+        }
+        if (idToSlot != null)
+        {
+            foreach (KeyValuePair<int, byte> item in idToSlot)
+            {
+                if (IsOtherSlabTurn(need, capi.World.GetBlock(item.Key)))
+                {
+                    slot = item.Value;
+                    return true;
+                }
+            }
+        }
+        foreach (string side in SlabTurns)
+        {
+            Block v = capi.World.GetBlock(need.CodeWithVariant("rot", side));
+            if (v != null && v.Id != 0 && v.Id != need.Id && FindInventorySlotWithBlock(v.Code) != null)
+            {
+                turned = v;
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static bool IsSameBaseDifferentOrientation(Block need, Block have)
     {
         if (need?.Code == null || have?.Code == null)
@@ -3734,23 +4163,30 @@ public class ChiselConveyor
         return false;
     }
 
+    /// <summary>The turn of a block in words, with the game's own variant names: "west–east (we)", "down north".</summary>
     private static string NeededOrientationName(Block need)
     {
-        if (need?.Variant == null)
+        List<string> parts = new List<string>();
+        foreach (string key in new[] { "verticalorientation", "horizontalorientation", "side", "orientation", "rotation", "rot" })
         {
-            return null;
-        }
-        string[] orientationVariantGroups = OrientationVariantGroups;
-        string[] array = orientationVariantGroups;
-        string[] array2 = array;
-        foreach (string key in array2)
-        {
-            if (need.Variant.ContainsKey(key))
+            if (need?.Variant != null && need.Variant.TryGetValue(key, out string v) && !string.IsNullOrEmpty(v))
             {
-                return need.Variant[key];
+                parts.Add(v switch
+                {
+                    "we" => Lang.L("west–east (we)", "запад–восток (we)"),
+                    "ns" => Lang.L("north–south (ns)", "север–юг (ns)"),
+                    "ud" => Lang.L("upright (ud)", "вертикально (ud)"),
+                    "north" => Lang.L("north", "север (north)"),
+                    "south" => Lang.L("south", "юг (south)"),
+                    "west" => Lang.L("west", "запад (west)"),
+                    "east" => Lang.L("east", "восток (east)"),
+                    "up" => Lang.L("up", "вверх (up)"),
+                    "down" => Lang.L("down", "вниз (down)"),
+                    _ => v
+                });
             }
         }
-        return null;
+        return string.Join(", ", parts);
     }
 
     private bool TryReportWrongSide(Block needBlock)
@@ -3770,7 +4206,9 @@ public class ChiselConveyor
         IInventory hotbarInv = inventoryManager.GetOwnInventory("hotbar");
         IInventory backpackInv = inventoryManager.GetOwnInventory("backpack");
 
-        bool found = Scan(hotbarInv) || Scan(backpackInv);
+        // Never drops in this turn: it has to be prepared even when none is carried at all.
+        Block drop = (needBlock.Drops != null && needBlock.Drops.Length > 0) ? needBlock.Drops[0]?.ResolvedItemstack?.Block : null;
+        bool found = (drop != null && drop.Id != needBlock.Id && IsSameFamily(needBlock, drop)) || Scan(hotbarInv) || Scan(backpackInv);
 
         // Остальные инвентари игрока, кроме хотбара, рюкзака, креатива
         if (!found && inventoryManager.Inventories != null)
@@ -3802,10 +4240,15 @@ public class ChiselConveyor
 
         string arg = SafeBlockName(needBlock);
         string text = NeededOrientationName(needBlock);
-        string materialWrongSide = (string.IsNullOrEmpty(text)
-            ? string.Format(Lang.T("Wrong side: '{0}', turn the block"), arg)
-            : string.Format(Lang.T("Wrong side: '{0}', it must face {1}"), arg, Lang.T(text)));
-        SetMaterialWrongSide(materialWrongSide);
+        neededTurn = needBlock.Code;
+        SetMaterialWrongSide(string.Format(Lang.T("Need '{0}' turned {1}: place it so, click it with the chisel, pick it up"), arg, text));
+        if (!turnHintShown)
+        {
+            turnHintShown = true;
+            capi.ShowChatMessage("[Auto Chisel 2] " + string.Format(Lang.L(
+                "The model needs '{0}' turned {1}. Place the block that way, click it once with the chisel (it becomes a chisel block and keeps its turn), break it and keep it in the inventory. If the pattern doesn't matter, switch off \"Exact turn of materials\" in the settings.",
+                "Модели нужен материал «{0}» с поворотом {1}. Поставьте блок этой стороной, кликните по нему зубилом один раз (он станет чизл-блоком и запомнит поворот), сломайте и держите в инвентаре. Если узор не важен, выключите в настройках «Точный поворот материалов»."), arg, text));
+        }
         SetMaterialMissing(null);
         return true;
 
@@ -3819,7 +4262,7 @@ public class ChiselConveyor
             {
                 ItemStack itemStack = item?.Itemstack;
                 if (itemStack?.Block != null && itemStack.StackSize > 0
-                    && IsSameBaseDifferentOrientation(needBlock, itemStack.Block))
+                    && itemStack.Block.Id != needBlock.Id && IsSameFamily(needBlock, itemStack.Block))
                 {
                     return true;
                 }
@@ -3842,6 +4285,33 @@ public class ChiselConveyor
             found = FindInventorySlotWithBlock(loc, mixed: true, haveIds);
         }
         return found;
+    }
+
+    /// <summary>A slab or stairs turned into a chisel block and not cut: all of its own shape, one material.</summary>
+    private bool IsWholePartialChiselOf(ItemStack stack, AssetLocation loc)
+    {
+        if (!BlockColorPicker.TryGetChiselStackMaterials(stack, out List<int> ids) || ids.Count != 1)
+        {
+            return false;
+        }
+        Block material = capi.World.GetBlock(ids[0]);
+        if (material?.Code == null || !material.Code.Equals(loc))
+        {
+            return false;
+        }
+        uint[] cuboids = BlockColorPicker.GetVoxelCuboidsFromItemStack(stack);
+        if (cuboids == null)
+        {
+            return false;
+        }
+        int voxels = 0;
+        CuboidWithMaterial c = new CuboidWithMaterial();
+        foreach (uint u in cuboids)
+        {
+            BlockEntityMicroBlock.FromUint(u, c);
+            voxels += c.SizeXYZ;
+        }
+        return voxels == MaterialVolume(material, capi.World.Player.Entity.Pos.AsBlockPos);
     }
 
     private bool IsMixedChiselOf(ItemStack stack, AssetLocation loc, ICollection<int> haveIds)
@@ -3934,6 +4404,10 @@ public class ChiselConveyor
                     continue;
                 }
                 if (itemStack.Block.Code.Equals(loc))
+                {
+                    return item;
+                }
+                if (IsWholePartialChiselOf(itemStack, loc))
                 {
                     return item;
                 }
@@ -4031,6 +4505,7 @@ public class ChiselConveyor
             return;
         }
         Block block = capi.World.GetBlock(loc);
+        SetMaterialWrongSide(null);
         SetMaterialMissing((block != null) ? SafeBlockName(block) : loc.ToString());
     }
 
@@ -4090,6 +4565,12 @@ public class ChiselConveyor
                 materialsInitialized.Add(pos);
                 return true;
             }
+            if (standing is BlockMicroBlock)
+            {
+                // Converted, but its materials are still on the way: asking now would name one it already has.
+                ServerHasChiselBlock(pos);
+                return false;
+            }
             slots.Add(standing.Id);
         }
         Dictionary<int, byte> dictionary = new Dictionary<int, byte>();
@@ -4121,36 +4602,76 @@ public class ChiselConveyor
                 {
                     dictionary2[key] = slot;
                 }
+                else if (SlabTurnToUse(dictionary, block, out Block turned, out slot))
+                {
+                    if (turned == null)
+                    {
+                        dictionary2[key] = slot;
+                    }
+                    else
+                    {
+                        list.Add((key, turned));
+                    }
+                }
+                else if (CarriedOtherTurn(block) is Block carried)
+                {
+                    // Logs, planks and stairs drop in one turn only: asking for another could never be met.
+                    list.Add((key, carried));
+                }
                 else
                 {
                     list.Add((key, block));
                 }
             }
         }
-        // Materials already in the block: AvailMaterialQuantities is the quota still free (placing voxels uses it
-        // up), so a material is added again only when the voxels it still has to fill here need more than that.
+        // Materials already in the block: AvailMaterialQuantities is how many voxels of each the block may hold in
+        // all, so a material is added again only when the finished block needs more than that.
         List<(Block Block, int Times)> topUps = new List<(Block, int)>();
+        byte standInFor = 0;
+        Block standInBlock = null;
+        int standInTimes = 0;
         ushort[] availNow = blockEntityChisel?.AvailMaterialQuantities;
         if (BlockEntityChisel.ConstrainToAvailableMaterialQuantity && availNow != null && dictionary2.Count > 0)
         {
-            int[] need = VoxelsToAddPerSlot(pos, blockEntityChisel, value);
+            int[] need = VoxelsToAddPerSlot(pos, blockEntityChisel, value, out int[] missing);
             HashSet<byte> seenSlots = new HashSet<byte>();
             foreach (byte s in dictionary2.Values)
             {
-                // Slot 0 is the block that stood there; the player usually doesn't carry it, and it is mostly full.
-                if (s == 0 || !seenSlots.Add(s) || s >= availNow.Length || s >= slots.Count || need == null || need[s] <= availNow[s])
+                if (!seenSlots.Add(s) || s >= availNow.Length || s >= slots.Count || need == null || need[s] <= availNow[s])
                 {
                     continue;
                 }
                 Block have = capi.World.GetBlock(slots[s]);
-                if (have == null || have.Id == 0)
+                if (have == null || have.Id == 0 || (standInSlots.TryGetValue(pos, out (byte Slot, byte For) done) && done.For == s))
                 {
+                    continue;
+                }
+                if (verificationAttempts > 0 && CarriedOtherTurn(have) is Block other && !GoalUses(value.Keys, other))
+                {
+                    standInFor = s;
+                    standInBlock = other;
+                    standInTimes = AddsToFill(missing[s], MaterialVolume(other, pos));
                     continue;
                 }
                 topUps.Add((have, AddsToFill(need[s] - availNow[s], MaterialVolume(have, pos))));
             }
         }
-        if (list.Count == 0 && topUps.Count == 0)
+        // The slab or stairs that stood there (slot 0) brings only its own half: more of it for a fuller block.
+        if (verificationAttempts == 0 && BlockEntityChisel.ConstrainToAvailableMaterialQuantity && baseQuotaNeeded.TryGetValue(pos, out int baseNeed))
+        {
+            Block standing = capi.World.GetBlock(slots[0]);
+            if (standing != null && standing.Id != 0)
+            {
+                int perAdd = MaterialVolume(standing, pos);
+                int brought = (availNow != null && availNow.Length > 0) ? availNow[0] : perAdd;
+                topUps.RemoveAll(t => t.Block.Id == standing.Id);
+                if (baseNeed > brought)
+                {
+                    topUps.Add((standing, AddsToFill(baseNeed - brought, perAdd)));
+                }
+            }
+        }
+        if (list.Count == 0 && topUps.Count == 0 && standInBlock == null)
         {
             if (dictionary2.Count > 0)
             {
@@ -4159,6 +4680,17 @@ public class ChiselConveyor
             materialsInitialized.Add(pos);
             SetMaterialWrongSide(null);
             return true;
+        }
+        if (!ServerHasChiselBlock(pos))
+        {
+            return false;
+        }
+        // A chisel block without quota data (old saves, schematics): the server throws when a material it has is added again.
+        bool noQuota = blockEntityChisel != null && availNow == null;
+        if (noQuota)
+        {
+            topUps.Clear();
+            standInBlock = null;
         }
         // ---- local checks: these really stop the conveyor until the player fixes them
         ItemSlot itemSlot = capi.World.Player.InventoryManager?.MouseItemSlot;
@@ -4195,9 +4727,22 @@ public class ChiselConveyor
                 Block item = item4.Item2;
                 if (FindInventorySlotWithBlock(item.Code) == null)
                 {
-                    if (!TryReportWrongSide(item))
+                    if (!ModSettings.Instance.ExactMaterialTurn || !TryReportWrongSide(item))
                     {
                         RequestMaterialInChat(item.Code);
+                    }
+                    return false;
+                }
+            }
+            // A slab or stairs that needs one more of itself: ask for it instead of leaving the block short. Any turn
+            // will do, the corrective pass fills the rest with it.
+            foreach (var (mat, _) in topUps)
+            {
+                if (MaterialVolume(mat, pos) < 4096 && FindInventorySlotWithBlock(mat.Code) == null && CarriedOtherTurn(mat) == null)
+                {
+                    if (!ModSettings.Instance.ExactMaterialTurn || !TryReportWrongSide(mat))
+                    {
+                        RequestMaterialInChat(mat.Code);
                     }
                     return false;
                 }
@@ -4232,7 +4777,7 @@ public class ChiselConveyor
                 itemSlot2.MarkDirty();
                 SendCreativeStack(inventoryBase, 0, stack, mat.Id);
                 capi.World.Player.InventoryManager.ActiveHotbarSlotNumber = num4;
-                SendToolModePacket(pos, -1);
+                SendToolModePacket(pos, 0);
                 DiscardMouseSlotViaCreativeBlackHole(inventoryBase, itemSlot2);
                 SetMaterialMissing(null);
                 NoteAdded(new[] { mat.Id });
@@ -4248,6 +4793,11 @@ public class ChiselConveyor
             IEnumerable<int> brings = BlockColorPicker.TryGetChiselStackMaterials(itemSlot3.Itemstack, out List<int> stackIds)
                 ? stackIds
                 : new[] { mat.Id };
+            if (noQuota && brings.Any(id => slots.Contains(id)))
+            {
+                RequestMaterialInChat(mat.Code);
+                return false;
+            }
             if (!SendAddMaterial(pos, itemSlot3, num4, force))
             {
                 return false;
@@ -4255,8 +4805,23 @@ public class ChiselConveyor
             NoteAdded(brings);
             return true;
         }
-        // ---- raise the quota of materials the block already has (never blocks the run: a missing item only
-        // means that block may come out short, the verification reports it)
+        // ---- the same material turned another way, for the voxels the right turn has no quota for
+        if (standInBlock != null)
+        {
+            for (int t = 0; t < standInTimes; t++)
+            {
+                if (!SendMaterialOnce(standInBlock, force: true))
+                {
+                    break;
+                }
+                int at = slots.IndexOf(standInBlock.Id);
+                if (at >= 0 && at < 255)
+                {
+                    standInSlots[pos] = ((byte)at, standInFor);
+                }
+            }
+        }
+        // ---- raise the quota of materials the block already has
         foreach (var (mat, times) in topUps)
         {
             if (!flag && FindInventorySlotWithBlock(mat.Code) == null)
@@ -4295,7 +4860,7 @@ public class ChiselConveyor
                 return false;
             }
             // A partial block (snow, slab) gives less than a full block of quota: add it again until 4096.
-            if (BlockEntityChisel.ConstrainToAvailableMaterialQuantity)
+            if (BlockEntityChisel.ConstrainToAvailableMaterialQuantity && !noQuota)
             {
                 int vol = MaterialVolume(item2, pos);
                 for (int t = 1; t < AddsToFill(4096, vol); t++)
@@ -4428,7 +4993,7 @@ public class ChiselConveyor
     private bool TryFindRegisteredVariantSlot(Dictionary<int, byte> idToSlot, Block need, out byte slot)
     {
         slot = 0;
-        if (idToSlot == null || need == null)
+        if (idToSlot == null || need == null || ModSettings.Instance.ExactMaterialTurn)
         {
             return false;
         }
@@ -4440,6 +5005,17 @@ public class ChiselConveyor
                 if (block != null && IsSameBaseDifferentOrientation(need, block))
                 {
                     slot = item.Value;
+                    return true;
+                }
+            }
+        }
+        if (capi.World.Player?.WorldData?.CurrentGameMode != EnumGameMode.Creative)
+        {
+            RefreshCarriedExact();
+            foreach (KeyValuePair<int, byte> item in idToSlot)
+            {
+                if (item.Value == 0 && BaseTurnWillDo(need, capi.World.GetBlock(item.Key)))
+                {
                     return true;
                 }
             }
@@ -4465,9 +5041,15 @@ public class ChiselConveyor
             // Same rule the verification uses (exact block first, then the same block turned another way), so a
             // fix lands in the slot the check expects instead of a guessed one.
             byte slot = ExpectedSlotFor(null, op.PaletteIdx, blockEntityChisel.BlockIds, out bool registered);
+            // The block's own material in another turn, while the right one was already sent and is on its way: that one.
+            if (registered && slot == 0 && blockEntityChisel.BlockIds.Length != 0 && blockEntityChisel.BlockIds[0] != block.Id
+                && blockPaletteToMatIdx.TryGetValue(op.Block, out var sent) && sent.TryGetValue(op.PaletteIdx, out byte sentSlot))
+            {
+                return sentSlot;
+            }
             if (registered)
             {
-                return slot;
+                return (standInSlots.TryGetValue(op.Block, out (byte Slot, byte For) standIn) && standIn.For == slot) ? standIn.Slot : slot;
             }
         }
         if (blockPaletteToMatIdx.TryGetValue(op.Block, out var value))
@@ -4537,11 +5119,12 @@ public class ChiselConveyor
     }
 
     /// <summary>
-    /// For each material slot of the block: how many model voxels still have to get that material (empty now, or
-    /// another material). Null when the block or its goal can't be read; then nothing is topped up.
+    /// For each material slot of the block: how many voxels of it there will be once the model's are added to those
+    /// already there; 0 when nothing has to be added (<paramref name="missing"/>: only those to add). Null when the block or its goal can't be read; then nothing is topped up.
     /// </summary>
-    private int[] VoxelsToAddPerSlot(BlockPos pos, BlockEntityChisel be, Dictionary<byte, byte> paletteMap)
+    private int[] VoxelsToAddPerSlot(BlockPos pos, BlockEntityChisel be, Dictionary<byte, byte> paletteMap, out int[] missing)
     {
+        missing = null;
         if (be?.VoxelCuboids == null || be.BlockIds == null || myVox == null)
         {
             return null;
@@ -4555,12 +5138,17 @@ public class ChiselConveyor
         HashSet<byte> allowed = (paletteMap != null && paletteMap.Count > 0) ? new HashSet<byte>(paletteMap.Keys) : null;
         GoalSlotCache cache = new GoalSlotCache(this, ActiveMapping, allowed, myVox.Palette, paletteMap, ids);
         int[] need = new int[Math.Max(ids.Length, 1)];
+        int[] there = new int[need.Length];
         for (int x = 0; x < 16; x++)
         {
             for (int y = 0; y < 16; y++)
             {
                 for (int z = 0; z < 16; z++)
                 {
+                    if (have[x, y, z] && mats[x, y, z] < there.Length)
+                    {
+                        there[mats[x, y, z]]++;
+                    }
                     if (!goal.Voxels[x, y, z])
                     {
                         continue;
@@ -4578,6 +5166,11 @@ public class ChiselConveyor
                     }
                 }
             }
+        }
+        missing = (int[])need.Clone();
+        for (int s = 0; s < need.Length; s++)
+        {
+            need[s] = (need[s] > 0) ? need[s] + there[s] : 0;
         }
         return need;
     }
@@ -4640,7 +5233,7 @@ public class ChiselConveyor
             capi.Network.SendPacketClient(packetClient);
         }
         inventoryManager.ActiveHotbarSlotNumber = chiselSlot;
-        SendToolModePacket(pos, -1);
+        SendToolModePacket(pos, 0);
         if (mouseItemSlot.Itemstack != null)
         {
             ItemStackMoveOperation op2 = new ItemStackMoveOperation(capi.World, EnumMouseButton.Left, (EnumModifierKey)0, EnumMergePriority.AutoMerge, mouseItemSlot.Itemstack.StackSize);
@@ -4658,6 +5251,10 @@ public class ChiselConveyor
         capi.Logger.VerboseDebug("[AutoChisel] " + msg);
     }
 
+    /// <summary>
+    /// With a block on the cursor the server adds it to the chisel block, whatever the mode. Mode 0, not -1: should the
+    /// cursor be empty there, the mode is stored in the chisel, and -1 would make the next stroke throw.
+    /// </summary>
     private void SendToolModePacket(BlockPos pos, int mode)
     {
         Packet_Client packet_Client = new Packet_Client();

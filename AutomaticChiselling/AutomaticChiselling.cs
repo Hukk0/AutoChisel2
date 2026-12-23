@@ -85,6 +85,10 @@ public class AutomaticChiselling : ModSystem
         progressHud.OnMirrorHToggleClicked = OnHudMirrorHToggle;
         progressHud.OnMirrorVToggleClicked = OnHudMirrorVToggle;
         progressHud.OnCoordsClicked = OnHudCoords;
+        progressHud.IsVoxelShiftOn = () => voxelShiftMode;
+        progressHud.IsMirrorHOn = () => storage != null && storage.GetMirrorHAxis() != 0;
+        progressHud.IsMirrorVOn = () => storage != null && storage.GetMirrorVert();
+        progressHud.IsSeeThroughOn = () => hologram?.SeeThrough == true;
         browserDialog =new ModelBrowserDialog(capi, OnModelSelectedFromBrowser, OnGeneratedModel);
         browserDialog.OnStartCopyMode = OnStartCopyModeRequested;
         browserDialog.OnLoadStarted = StartLoadProgress;

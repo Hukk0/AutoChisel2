@@ -4,7 +4,7 @@
   "modid": "autochisel2",
   "description": "Automatic chiselling of .vox models with smart tool selection, progress saving, and HUD",
   "authors": [ "Hukko" ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "side": "Client",
   "dependencies": {
     "game": "1.22.0"

@@ -25,7 +25,7 @@
     <ModZipStage>$(BaseIntermediateOutputPath)modzip\</ModZipStage>
   </PropertyGroup>
   <!-- modinfo.json, modicon.png and LICENSE live next to this file; the build copies them into the mod folder. The archive is
-       named after the version in modinfo.json (Auto_Chisel_2-1.0.0.zip): bump the version there only. -->
+       named after the version in modinfo.json (Auto_Chisel_2-1.1.0.zip): bump the version there only. -->
   <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)\modinfo.json')">
     <ModVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\modinfo.json')), '"version"\s*:\s*"([^"]+)"').Groups[1].Value)</ModVersion>
   </PropertyGroup>

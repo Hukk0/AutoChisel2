@@ -63,6 +63,7 @@ public partial class ModelBrowserDialog
         string lBuild = Lang.L("Builder", "Строитель");
         string lPlace = Lang.L("Place other blocks (stairs, doors…)", "Ставить остальные блоки (ступени, двери…)");
         string lFill = Lang.L("Fill positions without a material", "Заливать позиции без материала");
+        string lExact = Lang.L("Exact turn of materials", "Точный поворот материалов");
         string lMixed = Lang.L("Use cut and mixed chisel blocks", "Брать подрезанные и смешанные чизл-блоки");
         string lThen = Lang.L("Chisel after building", "Чизлить после стройки");
         string lShapes = Lang.L("Projection as chisel shapes", "Проекция чизл-формой");
@@ -186,6 +187,19 @@ public partial class ModelBrowserDialog
         y += AddWrapped(container, s.BuilderThenChisel
             ? Lang.L("ON: after building the chisel phase starts by itself — one Start, one projection placement.", "ВКЛ: после стройки сама начинается фаза чизла — один Старт, одна установка проекции.")
             : Lang.L("OFF: build only. The model stays at its place; turn the builder off and press Start later to chisel it.", "ВЫКЛ: только стройка. Модель остаётся на месте; выключите строитель и нажмите Старт позже, чтобы зачизлить."), X, y, Right - X, note) + 12.0;
+        ctrlX = InlineX(lExact, label, X);
+        y += AddRowLabel(container, lExact, X, y, ctrlX, label, Right);
+        AddToggle(container, ctrlX, y, s.ExactMaterialTurn, delegate
+        {
+            s.ExactMaterialTurn = !s.ExactMaterialTurn;
+            s.Save(capi);
+            SetupDialog();
+            return true;
+        });
+        y += CtrlH + 6.0;
+        y += AddWrapped(container, Lang.L(
+            "Survival: planks, logs, slabs and stairs always drop facing one way. When the model needs another turn as an added material, chiselling stops and asks for it: place the block that way, click it once with the chisel, pick it up. Off = the carried turn is used: same shape, but the pattern may lie the other way.",
+            "Выживание: доски, брёвна, плиты и ступени всегда выпадают одним поворотом. Когда модели нужен другой поворот как добавляемый материал, чизл останавливается и просит его: поставьте блок этой стороной, кликните по нему зубилом один раз и заберите. Выключено = берётся поворот, который есть: форма та же, но узор может лежать иначе."), X, y, Right - X, note) + 12.0;
         ctrlX = InlineX(lRepair, label, X);
         y += AddRowLabel(container, lRepair, X, y, ctrlX, label, Right);
         AddToggle(container, ctrlX, y, s.RepairChisel, delegate

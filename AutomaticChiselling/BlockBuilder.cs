@@ -214,7 +214,7 @@ public static class BuildPlanner
                     return;
                 }
                 // A slab is turned so that its half holds as much of the model as it can.
-                chosen[i] = (turns[idx] != null) ? BestTurn(list[i].Value, turns[idx], turnShapes[idx]) : blocks[idx];
+                chosen[i] = (turns[idx] != null) ? BestTurn(list[i].Value, turns[idx], turnShapes[idx], blocks[idx]) : blocks[idx];
                 if (nonChisel[idx])
                 {
                     return;
@@ -338,8 +338,12 @@ public static class BuildPlanner
         }
     }
 
-    /// <summary>The turn whose half holds the most model voxels; on a tie the one with the least to cut away.</summary>
-    private static Block BestTurn(VoxelBlockData d, Block[] blocks, bool[][] shapes)
+    /// <summary>
+    /// The model's own turn as long as its half holds at least one model voxel: the chisel adds the rest, and the block
+    /// keeps one material (another turn would stay in its material list, and cost a second slab in survival).
+    /// Otherwise the turn whose half holds the most model voxels, then the one with the least to cut away.
+    /// </summary>
+    private static Block BestTurn(VoxelBlockData d, Block[] blocks, bool[][] shapes, Block own)
     {
         int best = 0;
         int bestIn = -1;
@@ -369,6 +373,10 @@ public static class BuildPlanner
                         }
                     }
                 }
+            }
+            if (inside > 0 && own != null && blocks[t].Id == own.Id)
+            {
+                return blocks[t];
             }
             if (inside > bestIn || (inside == bestIn && outside < bestOut))
             {
@@ -934,7 +942,7 @@ public class BlockBuilder
             int turns = 0;
             if (anyShape && e.HasShape)
             {
-                if (TurnsFor(e.Shape) >= 0)
+                if (TurnsFor(e.Shape) >= 0 && !RightTurnCarriedInstead(e))
                 {
                     if (!GuardBefore(e.Pos))
                     {
@@ -1176,8 +1184,26 @@ public class BlockBuilder
         "horizontalorientation", "orientation", "side", "rotation", "verticalorientation", "facing", "v", "h", "axis", "rot"
     };
 
+    /// <summary>
+    /// Fences, gates and panes keep their sides under "type" ("n", "ew", "nesw", "empty"); a gate's knob and whether it
+    /// is open also depend on what stands around when it is placed.
+    /// </summary>
+    private static bool IsSidesOnly(string key, string value)
+    {
+        switch (key)
+        {
+            case "type":
+                return value == "empty" || (!string.IsNullOrEmpty(value) && value.Length <= 4 && value.Trim('n', 'e', 's', 'w').Length == 0);
+            case "knobOrientation":
+                return true;
+            case "state":
+                return value == "opened" || value == "closed";
+        }
+        return false;
+    }
+
     /// <summary>Block code without its orientation parts: "stairs-north" and "stairs-east" are one family.</summary>
-    private static string FamilyKey(Block b)
+    internal static string FamilyKey(Block b)
     {
         if (b?.Code == null)
         {
@@ -1190,7 +1216,7 @@ public class BlockBuilder
         List<string> parts = new List<string> { b.Code.Domain + ":" + b.Code.FirstCodePart() };
         foreach (KeyValuePair<string, string> kv in b.Variant)
         {
-            if (!OrientationGroups.Contains(kv.Key))
+            if (!OrientationGroups.Contains(kv.Key) && !IsSidesOnly(kv.Key, kv.Value))
             {
                 parts.Add(kv.Value);
             }
@@ -1369,8 +1395,45 @@ public class BlockBuilder
         {
             return true;
         }
+        // Creative can take any variant: a block that is placed just as it is held has to be the right one.
+        if (IsCreative && !TurnsWhenPlaced(want))
+        {
+            return false;
+        }
         // Oriented blocks: any rotation of the same block; the server turns it on placement.
         return FamilyKey(b) == FamilyKey(want) && b.Code.Path != want.Code.Path && b.Variant != null && b.Variant.Count > 0 && HasOrientation(want);
+    }
+
+    private readonly Dictionary<int, bool> turnsWhenPlaced = new Dictionary<int, bool>();
+
+    /// <summary>
+    /// The block (or one of its behaviours) has its own placing, where it picks its turn. Grown logs and palisade
+    /// stakes have none: they stand the way they are held.
+    /// </summary>
+    private bool TurnsWhenPlaced(Block b)
+    {
+        if (turnsWhenPlaced.TryGetValue(b.Id, out bool known))
+        {
+            return known;
+        }
+        bool Own(Type type, Type root)
+        {
+            foreach (System.Reflection.MethodInfo m in type.GetMethods())
+            {
+                if ((m.Name == "TryPlaceBlock" || m.Name == "DoPlaceBlock") && m.DeclaringType != root)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        bool own = Own(b.GetType(), typeof(Block));
+        foreach (BlockBehavior bh in b.BlockBehaviors ?? new BlockBehavior[0])
+        {
+            own |= bh != null && Own(bh.GetType(), typeof(BlockBehavior));
+        }
+        turnsWhenPlaced[b.Id] = own;
+        return own;
     }
 
     private static bool HasOrientation(Block b)
@@ -1381,7 +1444,7 @@ public class BlockBuilder
         }
         foreach (string k in b.Variant.Keys)
         {
-            if (OrientationGroups.Contains(k))
+            if (OrientationGroups.Contains(k) || (k == "type" && IsSidesOnly(k, b.Variant[k])))
             {
                 return true;
             }
@@ -1628,7 +1691,8 @@ public class BlockBuilder
     {
         ItemSlot slot = capi.World.Player.InventoryManager?.ActiveHotbarSlot;
         CollectibleObject coll = slot?.Itemstack?.Collectible;
-        if (coll == null)
+        // With a block on the cursor the server would add it as a material, and throw where no chisel block stands.
+        if (coll == null || capi.World.Player.InventoryManager.MouseItemSlot?.Itemstack?.Block != null)
         {
             return;
         }
@@ -1805,14 +1869,66 @@ public class BlockBuilder
         return SameMaterial(capi.World.GetBlock(mat), material);
     }
 
-    private static bool SameMaterial(Block b, Block material)
+    /// <summary>Only the very turn asked for counts in <see cref="SameMaterial"/> (first look, before any turn will do).</summary>
+    private bool exactTurnOnly;
+
+    /// <summary>
+    /// Exact turn off, a whole block is wanted: the ready chisel block found for it is turned another way, while the
+    /// player carries a plain block (turned when placed) or a whole chisel block in the right turn. Those go first.
+    /// </summary>
+    private bool RightTurnCarriedInstead(BuildEntry e)
+    {
+        if (IsCreative || ModSettings.Instance.ExactMaterialTurn || !HasOrientation(e.Block) || !ShapeIndex().TryGetValue(e.Shape, out var hit)
+            || !IsFullChiselOf(hit.Slot?.Itemstack, e.Block))
+        {
+            return false;
+        }
+        IInventory hotbar = capi.World.Player.InventoryManager?.GetOwnInventory("hotbar");
+        if (hotbar == null)
+        {
+            return false;
+        }
+        exactTurnOnly = true;
+        try
+        {
+            if (IsFullChiselOf(hit.Slot.Itemstack, e.Block))
+            {
+                return false;   // it is the right one
+            }
+            bool Right(ItemStack s) => Matches(s, e.Block) || IsFullChiselOf(s, e.Block);
+            for (int i = 0; i < Math.Min(hotbar.Count, 10); i++)
+            {
+                if (Right(hotbar[i]?.Itemstack))
+                {
+                    return true;
+                }
+            }
+            return FindInInventories(Right, hotbar) != null;
+        }
+        finally
+        {
+            exactTurnOnly = false;
+        }
+    }
+
+    private bool SameMaterial(Block b, Block material)
     {
         if (b == null || b.Id == 0)
         {
             return false;
         }
+        if (b.Id == material.Id)
+        {
+            return true;
+        }
+        // A plain log is turned by the server when it is placed, a chisel block of it keeps its turn for good: the wrong
+        // one would spoil the pattern and the chisel phase would ask for the right material on top of it.
+        if (exactTurnOnly || IsCreative || ModSettings.Instance.ExactMaterialTurn)
+        {
+            return false;
+        }
         // Oriented materials (logs…): any turn of the same block.
-        return b.Id == material.Id || (HasOrientation(material) && FamilyKey(b) == FamilyKey(material));
+        return (HasOrientation(material) && FamilyKey(b) == FamilyKey(material));
     }
 
     /// <summary>
@@ -1822,6 +1938,23 @@ public class BlockBuilder
     /// </summary>
     private Block FullChiselInHand(Block material)
     {
+        // Exact turn off: any turn will do, the right one still goes first.
+        if (!IsCreative && !ModSettings.Instance.ExactMaterialTurn && HasOrientation(material))
+        {
+            exactTurnOnly = true;
+            try
+            {
+                Block right = FullChiselInHand(material, mixed: false);
+                if (right != null)
+                {
+                    return right;
+                }
+            }
+            finally
+            {
+                exactTurnOnly = false;
+            }
+        }
         return FullChiselInHand(material, mixed: false)
             ?? (ModSettings.Instance.UseMixedChiselBlocks ? FullChiselInHand(material, mixed: true) : null);
     }
@@ -2017,7 +2150,10 @@ public class BlockBuilder
 
     /// <summary>
     /// Face and hit point per facing letter: the held block picks its orientation from them on the
-    /// server (same table Schematica uses for oriented blocks).
+    /// server (same table Schematica uses for oriented blocks). The hit points are far outside the block on purpose
+    /// (the server reads long / 1024, so these are tens of thousands of blocks away): Block.SuggestedHVOrientation
+    /// faces the block along the line from the player's eyes to the hit point, and a point that far makes the facing
+    /// the same wherever the player stands. Not to be scaled to HitCenter.
     /// </summary>
     private static readonly Dictionary<char, (int face, long hitX, long hitY, long hitZ)> DirByLetter = new Dictionary<char, (int, long, long, long)>
     {
@@ -2080,12 +2216,15 @@ public class BlockBuilder
         return false;
     }
 
+    /// <summary>The middle of a face in a BlockPlaceOrBreak packet: the server reads hit positions as long / 1024 (CollectibleNet.DeserializeDouble).</summary>
+    internal const long HitCenter = 512L;
+
     private static (int face, long hitX, long hitY, long hitZ) Orientation(Block block)
     {
-        (int, long, long, long) result = (BlockFacing.UP.Index, 50_000_000L, 50_000_000L, 50_000_000L);
+        (int, long, long, long) result = (BlockFacing.UP.Index, HitCenter, HitCenter, HitCenter);
         if (TryPillarFace(block, out int pillarFace))
         {
-            return (pillarFace, 50_000_000L, 50_000_000L, 50_000_000L);
+            return (pillarFace, HitCenter, HitCenter, HitCenter);
         }
         // Slabs that face any side (glass slabs…): a click in the middle of a face gives the turn opposite that face.
         if (block.Variant != null && block.Variant.TryGetValue("rot", out string rot) && BuildPlanner.HasBehaviorNamed(block, "BlockBehaviorOmniRotatable"))
@@ -2093,13 +2232,13 @@ public class BlockBuilder
             BlockFacing want = BlockFacing.FromCode(rot);
             if (want != null)
             {
-                return (want.Opposite.Index, 50_000_000L, 50_000_000L, 50_000_000L);
+                return (want.Opposite.Index, HitCenter, HitCenter, HitCenter);
             }
         }
         string dir = null;
         if (block.Variant != null)
         {
-            foreach (string key in new string[6] { "side", "facing", "horizontalorientation", "orientation", "axis", "rotation" })
+            foreach (string key in new string[7] { "side", "facing", "horizontalorientation", "orientation", "axis", "rotation", "type" })
             {
                 if (block.Variant.TryGetValue(key, out string v) && v != null && DirWords.ContainsKey(v))
                 {
@@ -2122,6 +2261,11 @@ public class BlockBuilder
         if (dir != null && DirWords.TryGetValue(dir, out char c) && DirByLetter.TryGetValue(c, out var o))
         {
             result = o;
+        }
+        // Stairs and other up/down blocks take up or down from the clicked face when it is the top or the bottom one.
+        if (block.Variant != null && block.Variant.TryGetValue("verticalorientation", out string vert) && (vert == "up" || vert == "down"))
+        {
+            result.Item1 = (vert == "up") ? BlockFacing.UP.Index : BlockFacing.DOWN.Index;
         }
         return result;
     }
