@@ -343,7 +343,7 @@ public partial class ModelBrowserDialog
     /// <summary>
     /// "→ .chisel": converts models/&lt;name&gt;.vox into the compact format on a worker thread. The new file is
     /// compared with the .vox voxel for voxel before the .vox is moved to the recycle bin; the materials
-    /// (kept for the .vox in the old json files) then go into the new file, and saved progress stays with
+    /// (kept in memory for the .vox) then go into the new file, and saved progress stays with
     /// the model (it goes by its name).
     /// </summary>
     private void CompactModel(string name)
@@ -361,7 +361,10 @@ public partial class ModelBrowserDialog
         pendingVoxDelete = null;
         convertBusy = true;
         convertStatus = string.Format(Lang.L("Converting {0} to .chisel…", "Перевод {0} в .chisel…"), name + ModelFiles.VoxExt);
-        SetupDialog();
+        if (IsOpened())
+        {
+            SetupDialog();
+        }
         WorkProgress progress = StartConvertProgress(string.Format(Lang.L("Converting {0} to .chisel", "Перевод {0} в .chisel"), name + ModelFiles.VoxExt));
         BackgroundWork.RunModel(capi, () => ModelConvert.VoxToCompact(voxPath, ModelFiles.CompactPath(name), progress.Report, true), delegate (ModelConvert.Result r)
         {
@@ -397,10 +400,16 @@ public partial class ModelBrowserDialog
             autoConvertFailed.Add(name);
             convertStatus = string.Format(Lang.L("Can't convert {0}: {1}", "Не удалось перевести {0}: {1}"), name + ModelFiles.VoxExt, ex.Message);
             capi.Logger.Warning("[AutoChisel] " + convertStatus);
+            if (ModelMaterials.VoxWithMaterials().Contains(name))
+            {
+                capi.ShowChatMessage("[Auto Chisel 2] " + convertStatus + " " + Lang.L("Its materials are kept only until the game is closed: convert it in the Converter tab.", "Её материалы хранятся только до выхода из игры: переведите её на вкладке «Конвертер»."));
+            }
             if (IsOpened())
             {
                 SetupDialog();
             }
+            // A .vox that got materials meanwhile had to wait.
+            SavePersistedMappings();
         });
     }
 
@@ -438,6 +447,8 @@ public partial class ModelBrowserDialog
             {
                 SetupDialog();
             }
+            // A .vox that got materials meanwhile had to wait.
+            SavePersistedMappings();
         }, delegate (Exception ex)
         {
             OnLoadFinished?.Invoke(progress);
@@ -448,6 +459,8 @@ public partial class ModelBrowserDialog
             {
                 SetupDialog();
             }
+            // A .vox that got materials meanwhile had to wait.
+            SavePersistedMappings();
         });
     }
 
@@ -528,6 +541,7 @@ public partial class ModelBrowserDialog
                 {
                     SetupDialog();
                 }
+                SavePersistedMappings();
                 return;
             }
             st.MaterialMapping = MappingFor(name)?.Clone() ?? new MaterialMapping();
@@ -560,6 +574,8 @@ public partial class ModelBrowserDialog
             {
                 SetupDialog();
             }
+            // A .vox that got materials meanwhile had to wait.
+            SavePersistedMappings();
         }, progress);
     }
 
@@ -610,6 +626,8 @@ public partial class ModelBrowserDialog
             {
                 SetupDialog();
             }
+            // A .vox that got materials meanwhile had to wait.
+            SavePersistedMappings();
         }, progress);
     }
 

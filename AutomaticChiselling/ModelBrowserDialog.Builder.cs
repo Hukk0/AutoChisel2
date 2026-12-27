@@ -210,9 +210,14 @@ public partial class ModelBrowserDialog
             return true;
         });
         y += CtrlH + 6.0;
+        if (s.RepairChisel)
+        {
+            y += AddRepairLimits(container, y, X, Right, label);
+        }
+        int clayUsed = ChiselRepair.ClayFor(s.RepairStartPercent, s.RepairStopPercent);
         y += AddWrapped(container, Lang.L(
-            "When the chisel in hand drops to 20 % durability, chiselling pauses and the chisel is crafted with fire clay in the crafting grid (as by hand) until it is back at 80 %: each craft removes 1/9 of the wear, 20 → 80 % takes about 12 clay. Iron, meteoric iron and steel chisels only. No fire clay in the inventory — the repair is skipped and chiselling goes on. The crafting grid must be empty.",
-            "Когда прочность зубила в руке падает до 20 %, чизл приостанавливается и зубило крафтится с огнеупорной глиной в сетке крафта (как вручную), пока не станет 80 %: каждый крафт убирает 1/9 износа, 20 → 80 % — около 12 глины. Только железное, метеоритное и стальное зубило. Нет огнеупорной глины в инвентаре — починка пропускается, чизл продолжается. Сетка крафта должна быть пустой."), X, y, Right - X, note) + 12.0;
+            $"When the chisel in hand drops to {s.RepairStartPercent} % durability, chiselling pauses and the chisel is crafted with fire clay in the crafting grid (as by hand) until it is back at about {s.RepairStopPercent} %. The clay fills the whole grid, but one craft uses up only one and removes half of the wear: {s.RepairStartPercent} → {s.RepairStopPercent} % takes {clayUsed} clay. Carry at least 8, with less each clay repairs less. Iron, meteoric iron and steel chisels only. At high speeds the repair starts a little earlier, so that strokes on their way don't break the chisel. No fire clay in the inventory — the repair is skipped and chiselling goes on. The crafting grid must be empty.",
+            $"Когда прочность зубила в руке падает до {s.RepairStartPercent} %, чизл приостанавливается и зубило крафтится с огнеупорной глиной в сетке крафта (как вручную), пока не станет около {s.RepairStopPercent} %. Глина занимает всю сетку, но за крафт тратится только одна, и она убирает половину износа: {s.RepairStartPercent} → {s.RepairStopPercent} % — глины нужно {clayUsed}. Держите при себе хотя бы 8: если меньше, каждая чинит слабее. Только железное, метеоритное и стальное зубило. На высокой скорости починка начинается чуть раньше, чтобы удары, которые ещё в пути, не сломали зубило. Нет огнеупорной глины в инвентаре — починка пропускается, чизл продолжается. Сетка крафта должна быть пустой."), X, y, Right - X, note) + 12.0;
         ctrlX = InlineX(lProtect, label, X);
         y += AddRowLabel(container, lProtect, X, y, ctrlX, label, Right);
         AddToggle(container, ctrlX, y, s.RepairChiselProtect, delegate
@@ -223,10 +228,11 @@ public partial class ModelBrowserDialog
             return true;
         });
         y += CtrlH + 6.0;
+        int pauseAt = Math.Min(s.RepairStartPercent, (int)Math.Round(ChiselRepair.PauseAt * 100f));
         string protectNote = !s.RepairChiselProtect
             ? Lang.L("OFF: chiselling goes on until the chisel breaks (with repair on: when it can't be repaired).", "ВЫКЛ: чизл идёт, пока зубило не сломается (при включённой починке — если починить нельзя).")
             : s.RepairChisel
-                ? Lang.L("ON: a chisel at 20 % that can't be repaired (no fire clay, busy crafting grid, a chisel the clay doesn't take) pauses chiselling. Put clay into the inventory or take another chisel — chiselling goes on by itself.", "ВКЛ: если зубило на 20 % и починить его нельзя (нет огнеупорной глины, занята сетка крафта, зубило не чинится глиной), чизл встаёт на паузу. Положите глину в инвентарь или возьмите другое зубило — чизл продолжится сам.")
+                ? Lang.L($"ON: a chisel at {pauseAt} % that can't be repaired (no fire clay, busy crafting grid, a chisel the clay doesn't take) pauses chiselling. Put clay into the inventory or take another chisel — chiselling goes on by itself.", $"ВКЛ: если зубило на {pauseAt} % и починить его нельзя (нет огнеупорной глины, занята сетка крафта, зубило не чинится глиной), чизл встаёт на паузу. Положите глину в инвентарь или возьмите другое зубило — чизл продолжится сам.")
                 : Lang.L("ON (repair off): chiselling pauses when the chisel has 5 % left (at least about a second of chiselling). Take another chisel or repair this one — chiselling goes on by itself.", "ВКЛ (починка выключена): чизл встаёт на паузу, когда у зубила остаётся 5 % прочности (не меньше, чем примерно на секунду работы). Возьмите другое зубило или почините это — чизл продолжится сам.");
         y += AddWrapped(container, protectNote, X, y, Right - X, note) + 18.0;
 
@@ -256,6 +262,45 @@ public partial class ModelBrowserDialog
         y += 38.0;
         y += AddWrapped(container, Lang.L("Shows the loaded model at its confirmed position — whole blocks or chisel shapes, see the switch above (replaced materials included, switched-off ones left out, positions already built right hidden). Shown by itself after confirming the position while the builder is on.", "Показывает загруженную модель на подтверждённой позиции — целыми блоками или чизл-формой, см. переключатель выше (с заменами материалов, без отключённых, уже правильно построенные позиции скрыты). При включённом строителе появляется сама после подтверждения позиции."), X, y, Right - X, note);
         return (int)Math.Ceiling(y + TabEndText);
+    }
+
+    /// <summary>"Repair from" and "Repair up to", in percent of durability. Returns the height used.</summary>
+    private double AddRepairLimits(GuiElementContainer container, double y0, double X, double Right, CairoFont label)
+    {
+        ModSettings s = ModSettings.Instance;
+        string lFrom = Lang.L("Start the repair at", "Начинать починку при");
+        string lTo = Lang.L("Repair up to", "Чинить до");
+        double valW = ValueBoxW("95 %");
+        double ctrlX = ControlColumn(X, Right, StepperW(valW), (lFrom, label, 0.0), (lTo, label, 0.0));
+        double y = y0;
+        void Row(string text, int value, int min, int max, Action<int> set)
+        {
+            void Set(int v)
+            {
+                set(Math.Clamp(v, min, max));
+                s.Save(capi);
+                SetupDialog();
+            }
+            y += AddRowLabel(container, text, X, y, ctrlX, label, Right);
+            AddStepper(container, ctrlX, y, valW, value + " %", delegate
+            {
+                Set((value - 1) / 5 * 5);
+                return true;
+            }, delegate
+            {
+                OpenNumberInputPopup(text + ", %", value, min, max, isInt: true, v => Set((int)Math.Round(v)));
+                return true;
+            }, delegate
+            {
+                Set((value / 5 + 1) * 5);
+                return true;
+            });
+            y += CtrlH + 6.0;
+        }
+        // A start above the end moves the end up with it (ModSettings.Clamp).
+        Row(lFrom, s.RepairStartPercent, 1, ModSettings.MaxRepairStartPercent, v => s.RepairStartPercent = v);
+        Row(lTo, s.RepairStopPercent, s.RepairStartPercent + ModSettings.RepairMinGapPercent, ModSettings.MaxRepairStopPercent, v => s.RepairStopPercent = v);
+        return y - y0;
     }
 
     private static string ShareByLabel => Lang.L("Split by", "Делить");

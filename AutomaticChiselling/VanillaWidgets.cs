@@ -185,7 +185,7 @@ public sealed class FixedSizeTextButton : GuiElementTextButton
 
     /// <summary>
     /// The game centres the caption in the grown height: give it the button's own. It also centres the part from the
-    /// caption's highest letter down to the baseline, so ".acm" stood higher than ".json": every word is put on the
+    /// caption's highest letter down to the baseline, so ".vox" stood higher than ".json": every word is put on the
     /// baseline of a capital letter instead, and a lone sign ("-", "&lt;") is moved to the middle.
     /// </summary>
     private void Centre(GuiElementStaticText caption)

@@ -147,8 +147,7 @@ public static class BuildPlanner
                 {
                     TurnsOf(capi, b, out turns[kv.Key], out turnShapes[kv.Key]);
                 }
-                bool canChisel = b.Attributes?["canChisel"].AsBool(false) == true;
-                nonChisel[kv.Key] = !canChisel && !BlockColorPicker.IsBlockChisellable(capi, b) && !CopyModeManager.IsChiselableFullBlock(capi, b);
+                nonChisel[kv.Key] = OnlyWhole(capi, b);
                 // Every material stays in the chisel mapping. A colour missing from it counts as "any material" for
                 // the conveyor and its verification, so the block's own material would be left there and taken
                 // as right. Whole non-chisel blocks are left out through NonChiselPositions instead.
@@ -295,6 +294,13 @@ public static class BuildPlanner
             plan.SortEntries();
             return plan;
         }, onDone, onError);
+    }
+
+    /// <summary>The chisel can't take the block: it is placed whole or not at all.</summary>
+    internal static bool OnlyWhole(ICoreClientAPI capi, Block b)
+    {
+        bool canChisel = b.Attributes?["canChisel"].AsBool(false) == true;
+        return !canChisel && !BlockColorPicker.IsBlockChisellable(capi, b) && !CopyModeManager.IsChiselableFullBlock(capi, b);
     }
 
     private static readonly string[] SixSides = new string[6] { "north", "east", "south", "west", "up", "down" };

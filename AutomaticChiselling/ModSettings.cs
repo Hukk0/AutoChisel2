@@ -101,6 +101,9 @@ public class ModSettings
 
     public bool AutoLoadPreviews { get; set; } = true;
 
+    /// <summary>Previews of models with chosen blocks show the blocks' textures instead of their flat colours (button on the preview).</summary>
+    public bool PreviewBlockTextures { get; set; } = false;
+
     /// <summary>Another online catalog of models: an https address, or a folder on this computer (null = the mod's own catalog).</summary>
     public string CatalogUrl { get; set; }
 
@@ -166,13 +169,28 @@ public class ModSettings
     public bool ProjectionChiselShapes { get; set; } = false;
 
     /// <summary>
-    /// While chiselling, a chisel worn down to 20 % is repaired with fire clay in the crafting grid until it is
-    /// back at 80 % (or the clay runs out). Without fire clay the repair is skipped and chiselling goes on.
+    /// While chiselling, a chisel worn down to <see cref="RepairStartPercent"/> is repaired with fire clay in the
+    /// crafting grid until it is back at <see cref="RepairStopPercent"/> (or the clay runs out). Without fire clay
+    /// the repair is skipped and chiselling goes on.
     /// </summary>
     public bool RepairChisel { get; set; } = false;
 
+    /// <summary>The repair starts at this durability, in percent.</summary>
+    public int RepairStartPercent { get; set; } = 20;
+
+    /// <summary>…and ends at this one.</summary>
+    public int RepairStopPercent { get; set; } = 80;
+
+    public const int MaxRepairStartPercent = 90;
+
+    /// <summary>Each clay takes away half of the wear: a full chisel is never reached.</summary>
+    public const int MaxRepairStopPercent = 95;
+
+    public const int RepairMinGapPercent = 5;
+
     /// <summary>
-    /// Chiselling pauses instead of wearing the chisel to breaking. With <see cref="RepairChisel"/>: at 20 % when
+    /// Chiselling pauses instead of wearing the chisel to breaking. With <see cref="RepairChisel"/>: at 20 % (or
+    /// <see cref="RepairStartPercent"/> when that is lower) when
     /// the repair isn't possible (no fire clay, busy crafting grid, a chisel the clay recipe doesn't take).
     /// Without it: at 5 % left (at least about a second of chiselling). Goes on by itself once fixed.
     /// </summary>
@@ -286,6 +304,8 @@ public class ModSettings
         s.CopyResizeStep = Math.Clamp(s.CopyResizeStep, 1, MaxCopyResizeStep);
         s.ShareParts = Math.Clamp(s.ShareParts, 1, MaxShareParts);
         s.SharePart = Math.Clamp(s.SharePart, 1, s.ShareParts);
+        s.RepairStartPercent = Math.Clamp(s.RepairStartPercent, 1, MaxRepairStartPercent);
+        s.RepairStopPercent = Math.Clamp(s.RepairStopPercent, s.RepairStartPercent + RepairMinGapPercent, MaxRepairStopPercent);
         // Settings from before the limit had one reach up to 300: a larger one moves to the unlocked reach.
         if (s.ReachDistance > SafeReach && s.UnlockedReachDistance <= SafeReach)
         {

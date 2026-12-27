@@ -13,19 +13,43 @@ namespace AutomaticChiselling;
 /// (smoother edges) and only when the view, model or colours change.
 /// Controls: left drag rotates, wheel zooms to the cursor, right drag pans, middle click resets.
 /// The slice button in the corner cuts the picture open (GpuModelView.Cut.cs); the model itself is never touched.
+/// The button in the upper corner shows the blocks' real textures (GpuModelView.Textures.cs).
 /// Main thread only, except the instance data, which is packed on a worker thread.
 /// </summary>
 public sealed partial class GpuModelView : IDisposable
 {
 	// ------------------------------------------------------------------ shared GL program
 
-	private static int program;
+	/// <summary>A linked program and where its uniforms are (-1 = it has no such one).</summary>
+	private sealed class Shader(int program)
+	{
+		public readonly int Program = program;
 
-	private static bool programFailed;
+		public readonly int Rot = At(program, "uRot"), Center = At(program, "uCenter"), Scale = At(program, "uScale"), Pan = At(program, "uPan"),
+			Depth = At(program, "uDepth"), Sign = At(program, "uSign"), Cell = At(program, "uCell"), Palette = At(program, "uPalette"),
+			PerFace = At(program, "uPerFace"), CutLo = At(program, "uCutLo"), CutHi = At(program, "uCutHi"), Cap = At(program, "uCap");
 
-	private static int locRot, locCenter, locScale, locPan, locDepth, locSign, locCell, locPalette, locPerFace, locCutLo, locCutHi, locCap;
+		// Block textures only.
+		public readonly int Table = At(program, "uTable"), List = At(program, "uList"), Layers = At(program, "uLayers"),
+			BlockBase = At(program, "uBlockBase"), Pass = At(program, "uPass"), Whole = At(program, "uWhole");
 
-	private const string VertexCode = @"#version 330 core
+		// Glass over the picture only.
+		public readonly int Sum = At(program, "uSum"), Weight = At(program, "uWeight");
+
+		private static int At(int program, string name) => GL.GetUniformLocation(program, name);
+	}
+
+	/// <summary>Flat colours; and the same drawing with the blocks' textures, made when it is first wanted.</summary>
+	private static Shader flat, textured;
+
+	private static bool programFailed, texturedFailed;
+
+	/// <summary>The program of the picture being drawn.</summary>
+	private Shader shader;
+
+	private const string Version = "#version 330 core\n";
+
+	private const string VertexCode = @"
 layout(location = 0) in uvec4 aInst;
 layout(location = 1) in uvec4 aFace;
 uniform int uPerFace;
@@ -42,6 +66,58 @@ uniform vec3 uCutHi;
 uniform vec4 uCap;
 out vec3 vColor;
 out float gl_ClipDistance[6];
+#ifdef TEXTURED
+uniform usampler2D uTable;
+uniform usampler2D uList;
+uniform ivec3 uBlockBase;
+uniform int uPass;
+uniform int uWhole;
+out vec2 vUv;
+flat out int vLayer;
+flat out int vOver;
+flat out vec3 vOverTint;
+flat out float vShine;
+
+int wrap(int a, int n)
+{
+    return a >= 0 ? a % n : n - 1 - (-a - 1) % n;
+}
+
+uint rotl(uint x, int r)
+{
+    return (x << r) | (x >> (32 - r));
+}
+
+uint mixIn(uint h, int v)
+{
+    return rotl(h ^ (rotl(uint(v) * 0xCC9E2D51u, 15) * 0x1B873593u), 13) * 5u + 0xE6546B64u;
+}
+
+// GameMath.MurmurHash3Mod: which of n variants the block at p shows.
+int variant(ivec3 p, int n)
+{
+    uint h = mixIn(mixIn(mixIn(0x90u, p.x), p.y), p.z) ^ 3u;
+    h = (h ^ (h >> 16)) * 2246822507u;
+    h = (h ^ (h >> 13)) * 3266489909u;
+    h = h ^ (h >> 16);
+    // The game takes the hash as a signed number: below zero it is 2^32 less.
+    uint m = uint(n), r = h % m;
+    if (h >= 0x80000000u) r = (r + m - (0xFFFFFFFFu % m + 1u) % m) % m;
+    return int(r);
+}
+
+// BakedCompositeTexture.GetTiledTexturesSelector
+int tile(ivec3 p, int face, int turn, int w, int n)
+{
+    int h = max(1, n / w);
+    ivec3 q = face == 0 ? ivec3(p.x, p.z, p.y) : face == 1 ? ivec3(p.z, -p.x, p.y) : face == 2 ? ivec3(-p.x, p.z, p.y)
+        : face == 3 ? ivec3(-p.z, -p.x, p.y) : face == 4 ? ivec3(p.x, p.y, p.z) : ivec3(p.x, p.y, -p.z);
+    if (turn == 0) return wrap(-q.x + q.y, w) + w * wrap(-q.z, h);
+    if (turn == 1) return wrap(q.z + q.y, w) + w * wrap(q.x, h);
+    if (turn == 2) return wrap(q.x + q.y, w) + w * wrap(q.z, h);
+    return wrap(-q.z + q.y, w) + w * wrap(-q.x, h);
+}
+#endif
 void main()
 {
     int slot = gl_VertexID / 6;
@@ -58,6 +134,16 @@ void main()
         mat = int((d & 1) == 0 ? (w & 255u) : (w >> 8));
     }
     vec4 pc = texelFetch(uPalette, ivec2(mat, 0), 0);
+#ifdef TEXTURED
+    vUv = vec2(0.0);
+    vLayer = vOver = -1;
+    vOverTint = vec3(1.0);
+    uvec4 about = texelFetch(uTable, ivec2(mat, 12), 0);
+    vShine = 0.0;
+    if (int(about.y & 1u) != uPass) pc.a = 0.0;
+    // Drawn as whole blocks instead (GpuModelView.Whole.cs).
+    if (uWhole != 0 && (about.y & 4u) != 0u) pc.a = 0.0;
+#endif
     for (int i = 0; i < 6; i++) gl_ClipDistance[i] = 1.0;
     if ((faces & bit) == 0 || pc.a < 0.5)
     {
@@ -86,38 +172,114 @@ void main()
     // Cut open material is one step darker than any lit side, like in a section drawing.
     if (cap) { shade = 0.66; dz = max(dz - 2.0e-5, 0.0); }
     shade *= 1.0 - dz * 0.25;
+#ifdef TEXTURED
+    // The block the voxel belongs to, and the corner's place in it (0..1).
+    vec3 mid = vec3(aInst.xyz) + 0.5;
+    if (cap) mid = mix(mid, vec3(uCap.w + (pos ? -0.5 : 0.5)), uCap.xyz);
+    ivec3 block = ivec3(floor(mid / 16.0));
+    vec3 at = w / 16.0 - vec3(block);
+    int face = slot == 0 ? (pos ? 1 : 3) : (slot == 1 ? (pos ? 4 : 5) : (pos ? 2 : 0));
+    bool inside = abs(at[slot] - plane) > 0.01;
+    uvec4 t = texelFetch(uTable, ivec2(mat, face * 2 + (inside ? 1 : 0)), 0);
+    if (t.y > 0u)
+    {
+        int n = int(t.y), k = 0;
+        ivec3 p = block + uBlockBase;
+        if (n > 1) k = t.z >= 2u ? tile(p, face, int(t.z) - 2, int(t.w), n) : variant(t.z == 1u ? ivec3(p.x, 0, p.z) : p, n);
+        k += int(t.x);
+        vLayer = int(texelFetch(uList, ivec2(k % 1024, k / 1024), 0).r);
+        // As BlockEntityMicroBlock.GenFaceInfo.GetRelativeUV.
+        vUv = face == 0 ? vec2(1.0 - at.x, 1.0 - at.y) : face == 1 ? vec2(1.0 - at.z, 1.0 - at.y) : face == 2 ? vec2(at.x, 1.0 - at.y)
+            : face == 3 ? vec2(at.z, 1.0 - at.y) : face == 4 ? vec2(1.0 - at.x, 1.0 - at.z) : vec2(1.0 - at.x, at.z);
+        vec3 tint = vec3(uvec3(about.x, about.x >> 8, about.x >> 16) & 255u) / 255.0;
+        // Grassy soil: only the grass takes the climate's colour.
+        if (about.z > 0u)
+        {
+            vOver = face == 5 ? -1 : int(face == 4 ? about.w : about.z) - 1;
+            vOverTint = tint;
+            tint = vec3(1.0);
+        }
+        vColor = tint * shade;
+        // applyReflectiveEffect of the game, without its flicker, the light from above.
+        if ((about.y & 2u) != 0u)
+        {
+            vShine = slot == 1 && pos ? 0.4 : (pos ? 0.2 : 0.1);
+            vColor *= 1.0 + vShine * 0.5;
+        }
+    }
+    else
+#endif
     vColor = min(pc.rgb * shade, vec3(1.0));
     gl_Position = vec4(v.x * uScale.x + uPan.x, v.y * uScale.y + uPan.y, dz * 2.0 - 1.0, 1.0);
 }
 ";
 
-	private const string FragmentCode = @"#version 330 core
+	private const string FragmentCode = @"
 in vec3 vColor;
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
+#ifdef TEXTURED
+layout(location = 1) out vec4 fragWeight;
+flat in float vShine;
+uniform sampler2DArray uLayers;
+uniform int uPass;
+in vec2 vUv;
+flat in int vLayer;
+flat in int vOver;
+flat in vec3 vOverTint;
+#endif
 void main()
 {
+#ifdef TEXTURED
+    // Read before any branch: the level of detail needs all four pixels of a group.
+    vec4 t = texture(uLayers, vec3(vUv, float(max(vLayer, 0))));
+    vec4 o = texture(uLayers, vec3(vUv, float(max(vOver, 0))));
+    if (vLayer >= 0)
+    {
+        if (vOver >= 0) t = vec4(mix(t.rgb, o.rgb * vOverTint, o.a), 1.0);
+        if (t.a < (uPass == 0 ? 0.25 : 0.005)) discard;
+        vec3 c = min(t.rgb * vColor, vec3(1.0));
+        float a = uPass == 0 ? 1.0 : min(t.a + vShine, 1.0);
+        fragWeight = vec4(a);
+        fragColor = vec4(uPass == 0 ? c : c * a, a);
+        return;
+    }
+#endif
     fragColor = vec4(vColor, 1.0);
 }
 ";
 
 	private static bool EnsureProgram(ICoreClientAPI capi)
 	{
-		if (program != 0)
+		if (flat == null && !programFailed)
 		{
-			return true;
+			flat = Link(capi, "");
+			programFailed = flat == null;
 		}
-		if (programFailed)
+		return flat != null;
+	}
+
+	/// <summary>Without the textured program the preview goes on in flat colours.</summary>
+	private static bool EnsureTextured(ICoreClientAPI capi)
+	{
+		if (textured == null && !texturedFailed)
 		{
-			return false;
+			textured = Link(capi, "#define TEXTURED\n");
+			texturedFailed = textured == null;
 		}
+		return textured != null;
+	}
+
+	private static Shader Link(ICoreClientAPI capi, string defines) => Link(capi, defines + VertexCode, defines + FragmentCode);
+
+	private static Shader Link(ICoreClientAPI capi, string vertex, string fragment)
+	{
 		try
 		{
-			int vs = Compile(capi, ShaderType.VertexShader, VertexCode);
-			int fs = Compile(capi, ShaderType.FragmentShader, FragmentCode);
+			int vs = Compile(capi, ShaderType.VertexShader, Version + vertex);
+			int fs = Compile(capi, ShaderType.FragmentShader, Version + fragment);
 			if (vs == 0 || fs == 0)
 			{
-				programFailed = true;
-				return false;
+				return null;
 			}
 			int p = GL.CreateProgram();
 			GL.AttachShader(p, vs);
@@ -130,29 +292,14 @@ void main()
 			{
 				capi.Logger.Warning("[AutoChisel] GPU preview shader link failed: " + GL.GetProgramInfoLog(p));
 				GL.DeleteProgram(p);
-				programFailed = true;
-				return false;
+				return null;
 			}
-			locRot = GL.GetUniformLocation(p, "uRot");
-			locCenter = GL.GetUniformLocation(p, "uCenter");
-			locScale = GL.GetUniformLocation(p, "uScale");
-			locPan = GL.GetUniformLocation(p, "uPan");
-			locDepth = GL.GetUniformLocation(p, "uDepth");
-			locSign = GL.GetUniformLocation(p, "uSign");
-			locCell = GL.GetUniformLocation(p, "uCell");
-			locPalette = GL.GetUniformLocation(p, "uPalette");
-			locPerFace = GL.GetUniformLocation(p, "uPerFace");
-			locCutLo = GL.GetUniformLocation(p, "uCutLo");
-			locCutHi = GL.GetUniformLocation(p, "uCutHi");
-			locCap = GL.GetUniformLocation(p, "uCap");
-			program = p;
-			return true;
+			return new Shader(p);
 		}
 		catch (Exception e)
 		{
 			capi.Logger.Warning("[AutoChisel] GPU preview unavailable: " + e.Message);
-			programFailed = true;
-			return false;
+			return null;
 		}
 	}
 
@@ -338,7 +485,7 @@ void main()
 				if (pendingFor != null && pendingFor == storage)
 				{
 					// The colours made for this model arrive together with it.
-					SetPalette(pendingColours, pendingHide);
+					SetPalette(pendingColours, pendingHide, pendingBlocks);
 				}
 			}
 		}, delegate
@@ -408,6 +555,8 @@ void main()
 		}
 		model = m;
 		ForgetCut();
+		ForgetBehindGlass();
+		ForgetWhole();
 		modelGen++;
 		paletteDirty = true;
 		dirty = true;
@@ -433,29 +582,37 @@ void main()
 
 	private bool[] pendingHide;
 
+	private Block[] pendingBlocks;
+
 	/// <summary>
 	/// Colours meant for <paramref name="forStorage"/>'s model. Palette indices belong to one model, so while
 	/// another model is still on screen they are kept back and applied the moment that model is shown,
 	/// instead of repainting the old one with foreign colours. Null storage = apply now.
 	/// </summary>
-	public void SetPaletteFor(VoxelsStorage forStorage, byte[][] colours, bool[] hide = null)
+	public void SetPaletteFor(VoxelsStorage forStorage, byte[][] colours, bool[] hide = null, Block[] blocks = null)
 	{
 		if (forStorage == null || forStorage == shownStorage)
 		{
-			SetPalette(colours, hide);
+			SetPalette(colours, hide, blocks);
 			return;
 		}
 		pendingFor = forStorage;
 		pendingColours = colours;
 		pendingHide = hide;
+		pendingBlocks = blocks;
 	}
 
-	/// <summary>Block colours per palette index (null = model colours) and indices left out of the drawing.</summary>
-	public void SetPalette(byte[][] colours, bool[] hide = null)
+	/// <summary>
+	/// Block colours per palette index (null = model colours), indices left out of the drawing, and the blocks
+	/// themselves: with them the player can switch to their textures.
+	/// </summary>
+	public void SetPalette(byte[][] colours, bool[] hide = null, Block[] blocks = null)
 	{
 		pendingFor = null;
 		pendingColours = null;
 		pendingHide = null;
+		pendingBlocks = null;
+		SetBlocks(blocks);
 		paletteOverride = colours;
 		hidden = hide;
 		paletteDirty = true;
@@ -477,7 +634,7 @@ void main()
 		{
 			return false;
 		}
-		if (CutMouseDown(args))
+		if (TexturesMouseDown(args) || CutMouseDown(args))
 		{
 			args.Handled = true;
 			return true;
@@ -626,6 +783,7 @@ void main()
 		}
 		capi.Render.Render2DTexturePremultipliedAlpha(colorTex, (float)x, (float)y, (float)w, (float)h);
 		RenderCutBar(x, y, w, h);
+		RenderTexturesButton(x, y, w);
 		return true;
 	}
 
@@ -681,6 +839,12 @@ void main()
 			UploadPalette();
 		}
 		EnsureFbo(tw, th);
+		bool withTextures = PrepareTextures();
+		if (withTextures != drawnTextured)
+		{
+			drawnTextured = withTextures;
+			dirty = true;
+		}
 		if (!dirty && drawnLevel == level)
 		{
 			return true;
@@ -710,6 +874,8 @@ void main()
 		}
 		bool[] colorMask = new bool[4];
 		GL.GetBoolean(GetPName.ColorWritemask, colorMask);
+		UnitState units = withTextures ? new UnitState() : null;
+		shader = withTextures ? textured : flat;
 		try
 		{
 			GL.BindFramebuffer(FramebufferTarget.Framebuffer, fbo);
@@ -725,28 +891,52 @@ void main()
 			GL.ClearDepth(1.0);
 			GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-			GL.UseProgram(program);
-			GL.UniformMatrix3(locRot, 1, true, rot);
-			GL.Uniform3(locCenter, (float)cx, (float)cy, (float)cz);
+			bool withWhole = withTextures && PrepareWhole(m);
 			float sx = (float)(2.0 * pxPerVoxel / tw), sy = (float)(2.0 * pxPerVoxel / th);
-			GL.Uniform2(locScale, sx, sy);
-			GL.Uniform2(locPan, (float)(2.0 * PanX), (float)(2.0 * PanY));
 			double cell = 1 << level;
 			double dmin = -ez - cell, dmax = ez + cell;
-			GL.Uniform2(locDepth, (float)dmin, (float)(1.0 / (dmax - dmin)));
-			GL.Uniform3(locSign, (-rot[6] > 0f) ? 1 : -1, (-rot[7] > 0f) ? 1 : -1, (-rot[8] > 0f) ? 1 : -1);
-			GL.Uniform1(locCell, (float)cell);
-			GL.Uniform1(locPalette, 0);
-			GL.Uniform1(locPerFace, perFace[level] ? 1 : 0);
+			foreach (Shader s in withWhole ? new[] { whole, shader } : new[] { shader })
+			{
+				GL.UseProgram(s.Program);
+				GL.UniformMatrix3(s.Rot, 1, true, rot);
+				GL.Uniform3(s.Center, (float)cx, (float)cy, (float)cz);
+				GL.Uniform2(s.Scale, sx, sy);
+				GL.Uniform2(s.Pan, (float)(2.0 * PanX), (float)(2.0 * PanY));
+				GL.Uniform2(s.Depth, (float)dmin, (float)(1.0 / (dmax - dmin)));
+			}
+			for (int i = 0; i < 3; i++)
+			{
+				viewSign[i] = (-rot[6 + i] > 0f) ? 1 : -1;
+			}
+			GL.Uniform3(shader.Sign, viewSign[0], viewSign[1], viewSign[2]);
+			GL.Uniform1(shader.Palette, 0);
 			GL.BindTexture(TextureTarget.Texture2D, paletteTex);
-			GL.BindVertexArray(vao[level]);
-			SetCutUniforms(m);
-			GL.DrawArraysInstanced(PrimitiveType.Triangles, 0, 18, instances[level]);
-			DrawCutFaces();
+			if (withTextures)
+			{
+				BindTextures();
+				GL.Uniform1(shader.Whole, withWhole ? 1 : 0);
+			}
+			DrawFaces(m, level);
+			bool withGlass = withTextures && HasGlass(m);
+			if (withGlass || withWhole)
+			{
+				RequestBehindGlass(m);
+				DrawBehindGlass(m);
+			}
+			if (withWhole)
+			{
+				DrawRest(m);
+				DrawWhole(m, 0);
+			}
+			if (withGlass || (withWhole && wholeClear))
+			{
+				DrawTranslucent(m, level, tw, th, withWhole);
+			}
 			hasPicture = true;
 		}
 		finally
 		{
+			units?.Restore();
 			GL.BindVertexArray(prevVao);
 			GL.UseProgram(prevProgram);
 			GL.BindTexture(TextureTarget.Texture2D, prevTex);
@@ -768,7 +958,21 @@ void main()
 		return true;
 	}
 
+	/// <summary>The model's faces of one level and those of the slice, with the program in use.</summary>
+	private void DrawFaces(ModelPreview.SurfaceModel m, int level)
+	{
+		GL.Uniform1(shader.Cell, (float)(1 << level));
+		GL.Uniform1(shader.PerFace, perFace[level] ? 1 : 0);
+		GL.BindVertexArray(vao[level]);
+		SetCutUniforms(m);
+		GL.DrawArraysInstanced(PrimitiveType.Triangles, 0, 18, instances[level]);
+		DrawCutFaces();
+	}
+
 	private int drawnLevel = -1;
+
+	/// <summary>Which side of the voxels faces the viewer on each axis (1 = +, -1 = -).</summary>
+	private readonly int[] viewSign = new int[3];
 
 	/// <summary>The offscreen texture holds a finished picture (possibly of the previous model).</summary>
 	private bool hasPicture;
@@ -1022,6 +1226,7 @@ void main()
 
 	private void FreeFbo()
 	{
+		FreeGlassFbo();
 		if (fbo != 0)
 		{
 			GL.DeleteFramebuffer(fbo);
@@ -1069,11 +1274,15 @@ void main()
 		tracked = shownStorage = pendingFor = null;
 		pendingColours = paletteOverride = null;
 		pendingHide = hidden = null;
+		pendingBlocks = blocks = null;
 		surfaceToken.Next();
 		try
 		{
 			FreeBuffers();
 			FreeCut();
+			FreeTextures();
+			buttonTex?.Dispose();
+			buttonTex = null;
 			FreeFbo();
 			if (paletteTex != 0)
 			{

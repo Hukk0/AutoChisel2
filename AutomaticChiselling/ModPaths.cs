@@ -40,8 +40,6 @@ public static class ModPaths
 
 	private static string LegacyObjImports => Path.Combine(Root, "obj_imports");
 
-	public static string MappingsFile => Path.Combine(Root, "material_mappings.json");
-
 	public static string LegacyWorldEdit => Path.Combine(GamePaths.DataPath, "worldedit");
 
 	/// <summary>Where the game's WorldEdit exports and imports schematics (.json).</summary>
@@ -52,9 +50,6 @@ public static class ModPaths
 
 	/// <summary>Material palettes (Chisel Wizard format), editable by the player.</summary>
 	public static string PalettesFile => Path.Combine(Root, "palettes.json");
-
-	/// <summary>Per-model material rules: disabled materials and material replacements.</summary>
-	public static string MaterialRulesFile => Path.Combine(Root, "material_rules.json");
 
 	/// <summary>All .json schematics from the WorldEdit and Schematics folders, newest first.</summary>
 	public static string[] GetAllSchematicFiles()
@@ -356,7 +351,7 @@ public static class ModPaths
 		}
 	}
 
-	/// <summary>All model files (compact .chisel, older .acm and .vox), one per model name. See <see cref="ModelFiles"/>.</summary>
+	/// <summary>All model files (compact .chisel and .vox), one per model name. See <see cref="ModelFiles"/>.</summary>
 	public static string[] GetAllVoxFiles()
 	{
 		return ModelFiles.GetAll();

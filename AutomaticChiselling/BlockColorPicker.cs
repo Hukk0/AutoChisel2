@@ -468,6 +468,21 @@ public static class BlockColorPicker
         return array;
     }
 
+    /// <summary>The blocks behind <see cref="BuildPaletteOverride"/>'s colours, per palette index; null when there are none.</summary>
+    public static Block[] BuildPaletteBlocks(ICoreClientAPI capi, IReadOnlyDictionary<byte, string> assignments)
+    {
+        if (capi == null || assignments == null || assignments.Count == 0)
+        {
+            return null;
+        }
+        Block[] array = new Block[256];
+        foreach (KeyValuePair<byte, string> kv in assignments)
+        {
+            array[kv.Key] = capi.World.GetBlock(new AssetLocation(kv.Value));
+        }
+        return array;
+    }
+
     /// <summary>CIE Lab of an RGB colour (public for the material tools).</summary>
     public static (double L, double a, double b) Lab(byte r, byte g, byte b)
     {

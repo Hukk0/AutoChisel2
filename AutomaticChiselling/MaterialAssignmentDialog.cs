@@ -89,6 +89,9 @@ public class MaterialAssignmentDialog : OneTimeDialog
     /// <summary>Block colours of the preview; rebuilt only when the materials change, not on every drag frame.</summary>
     private byte[][] previewOverride;
 
+    /// <summary>The blocks of <see cref="previewOverride"/>, for the preview with textures.</summary>
+    private Block[] previewBlocks;
+
     private sealed class Counts
     {
         public Dictionary<byte, int> PerIndex;
@@ -277,7 +280,12 @@ public class MaterialAssignmentDialog : OneTimeDialog
         preview ??= new AsyncPreviewTexture(capi);
         gpuView ??= new GpuModelView(capi) { Yaw = previewYaw, Pitch = previewPitch };
         // Block colours need the game API (main thread); the drawing itself runs in the background.
-        previewOverride ??= BlockColorPicker.BuildPaletteOverride(capi, rules.Apply(mapping), usedIndices);
+        if (previewOverride == null)
+        {
+            MaterialMapping shown = rules.Apply(mapping);
+            previewOverride = BlockColorPicker.BuildPaletteOverride(capi, shown, usedIndices);
+            previewBlocks = BlockColorPicker.BuildPaletteBlocks(capi, shown?.Assignments);
+        }
         byte[][] paletteOverride = previewOverride;
         VoxelsStorage st = storage;
         bool gpu = gpuView.Supported;
@@ -294,7 +302,7 @@ public class MaterialAssignmentDialog : OneTimeDialog
                 hide[i] = true;
             }
             gpuView.ShowSurface(old);
-            gpuView.SetPalette(paletteOverride, hide);
+            gpuView.SetPalette(paletteOverride, hide, previewBlocks);
             if (gpu && gpuView.HasModel)
             {
                 return;
@@ -303,7 +311,7 @@ public class MaterialAssignmentDialog : OneTimeDialog
             return;
         }
         gpuView.SetModel(st);
-        gpuView.SetPalette(paletteOverride);
+        gpuView.SetPalette(paletteOverride, null, previewBlocks);
         if (gpu && gpuView.HasModel)
         {
             return;

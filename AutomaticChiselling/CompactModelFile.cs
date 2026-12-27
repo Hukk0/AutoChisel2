@@ -14,7 +14,7 @@ using Microsoft.Win32.SafeHandles;
 namespace AutomaticChiselling;
 
 /// <summary>
-/// The mod's own model file (.chisel; older ones are .acm): the same voxels, palette indices and colours as a
+/// The mod's own model file (.chisel): the same voxels, palette indices and colours as a
 /// .vox, stored the way the model is kept in memory — 16³ cells — and compressed, plus the model's materials.
 ///
 /// A .vox spends 4 bytes on every voxel, so a model of hundreds of millions of voxels is gigabytes on disk,
@@ -25,7 +25,7 @@ namespace AutomaticChiselling;
 /// the block-grid flag are all kept exactly.
 ///
 /// Layout (little endian):
-///   header   "CHSL" (an .acm: "ACM1"), version, compression, flags, voxel count, cell count, group count, bounds
+///   header   "CHSL", version, compression, flags, voxel count, cell count, group count, bounds
 ///   palette  256 x RGBA
 ///   note     length + UTF-8 text (where the model came from; free form)
 ///   table    one entry per group: offset, compressed size, raw size, first cell, cell count, hash of the raw bytes
@@ -34,7 +34,7 @@ namespace AutomaticChiselling;
 ///            rules, "CTLG" id in the online catalog; a tag this version does not know is skipped)
 ///   tail     where the extras start (8 bytes), their checksum (4), "CHSX" (4)
 /// The extras come after the voxels so that changing the materials rewrites only the end of the file. A file
-/// without a valid tail (an .acm, or one whose tail was cut) is a model without materials.
+/// without a valid tail (one whose tail was cut) is a model without materials.
 /// A cell: x, y, z (cell coordinates), a tag, then its shape and colours:
 ///   tag bits 0-1  0 = all 4096 voxels, 1 = 512 bytes of occupancy bits, 2 = count + local indices (16 bit)
 ///   tag bit 2     0 = one colour for the whole cell (1 byte), 1 = a colour per voxel, in local index order
@@ -44,12 +44,7 @@ public static class CompactModelFile
 {
 	public const string Extension = ".chisel";
 
-	/// <summary>Extension of the files older versions wrote (same voxels, no materials inside).</summary>
-	public const string LegacyExtension = ".acm";
-
 	private const uint Magic = 0x4C534843; // "CHSL"
-
-	private const uint LegacyMagic = 0x314D4341; // "ACM1"
 
 	private const uint TailMagic = 0x58534843; // "CHSX"
 
@@ -158,7 +153,7 @@ public static class CompactModelFile
 				return false;
 			}
 			uint magic = BinaryPrimitives.ReadUInt32LittleEndian(b);
-			return magic == Magic || magic == LegacyMagic;
+			return magic == Magic;
 		}
 		catch
 		{
@@ -467,7 +462,7 @@ public static class CompactModelFile
 		}
 		ReadOnlySpan<byte> h = head;
 		uint magic = BinaryPrimitives.ReadUInt32LittleEndian(h);
-		if (magic != Magic && magic != LegacyMagic)
+		if (magic != Magic)
 		{
 			throw new InvalidDataException("Not a compact model file");
 		}
@@ -804,7 +799,7 @@ public static class CompactModelFile
 	/// </summary>
 	private const FileShare ReadShare = FileShare.ReadWrite | FileShare.Delete;
 
-	/// <summary>The model's materials; null when the file has none (an .acm, or a damaged tail).</summary>
+	/// <summary>The model's materials; null when the file has none (no tail, or a damaged one).</summary>
 	public static ModelExtras ReadExtras(string path)
 	{
 		return ReadExtras(path, out _);
@@ -835,7 +830,7 @@ public static class CompactModelFile
 			return null;
 		}
 		uint magic = BinaryPrimitives.ReadUInt32LittleEndian(head);
-		if (magic != Magic && magic != LegacyMagic)
+		if (magic != Magic)
 		{
 			return null;
 		}

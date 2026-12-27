@@ -7,7 +7,7 @@ public class ModelInfo
 {
 	public string FileName;
 
-	/// <summary>Extension of the model's file with the dot: ".chisel" (compact; ".acm" from older versions) or ".vox".</summary>
+	/// <summary>Extension of the model's file with the dot: ".chisel" (compact) or ".vox".</summary>
 	public string Extension = ModelFiles.VoxExt;
 
 	/// <summary>Newest thumbnail redraw for this model; older results are dropped.</summary>

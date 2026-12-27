@@ -256,10 +256,10 @@ public sealed partial class GpuModelView
 		}
 		if (drawnCut)
 		{
-			GL.Uniform3(locCutLo, OpenSide(drawnLo[0] > 0, ox + drawnLo[0], -1f), OpenSide(drawnLo[1] > 0, oy + drawnLo[1], -1f), OpenSide(drawnLo[2] > 0, oz + drawnLo[2], -1f));
-			GL.Uniform3(locCutHi, OpenSide(drawnHi[0] < Dim(m, 0), ox + drawnHi[0], 1f), OpenSide(drawnHi[1] < Dim(m, 1), oy + drawnHi[1], 1f), OpenSide(drawnHi[2] < Dim(m, 2), oz + drawnHi[2], 1f));
+			GL.Uniform3(shader.CutLo, OpenSide(drawnLo[0] > 0, ox + drawnLo[0], -1f), OpenSide(drawnLo[1] > 0, oy + drawnLo[1], -1f), OpenSide(drawnLo[2] > 0, oz + drawnLo[2], -1f));
+			GL.Uniform3(shader.CutHi, OpenSide(drawnHi[0] < Dim(m, 0), ox + drawnHi[0], 1f), OpenSide(drawnHi[1] < Dim(m, 1), oy + drawnHi[1], 1f), OpenSide(drawnHi[2] < Dim(m, 2), oz + drawnHi[2], 1f));
 		}
-		GL.Uniform4(locCap, 0f, 0f, 0f, -1e9f);
+		GL.Uniform4(shader.Cap, 0f, 0f, 0f, -1e9f);
 	}
 
 	/// <summary>Where nothing is cut off the plane is far away: coarse cells reach past the model's edge.</summary>
@@ -274,7 +274,7 @@ public sealed partial class GpuModelView
 		{
 			return;
 		}
-		GL.Uniform1(locPerFace, 0);
+		GL.Uniform1(shader.PerFace, 0);
 		for (int p = 0; p < 6; p++)
 		{
 			if (capCount[p] == 0)
@@ -285,8 +285,8 @@ public sealed partial class GpuModelView
 			int origin = (axis == 0) ? baseX : ((axis == 1) ? baseY : baseZ);
 			// Upper side: the far edge of its layer; lower side: the near edge.
 			float plane = capKey[p].From - origin + (((p & 1) == 0) ? 1 : 0);
-			GL.Uniform4(locCap, (axis == 0) ? 1f : 0f, (axis == 1) ? 1f : 0f, (axis == 2) ? 1f : 0f, plane);
-			GL.Uniform1(locCell, (float)(1 << capKey[p].PlaneLevel));
+			GL.Uniform4(shader.Cap, (axis == 0) ? 1f : 0f, (axis == 1) ? 1f : 0f, (axis == 2) ? 1f : 0f, plane);
+			GL.Uniform1(shader.Cell, (float)(1 << capKey[p].PlaneLevel));
 			GL.BindVertexArray(capVao[p]);
 			GL.DrawArraysInstanced(PrimitiveType.Triangles, 0, 18, capCount[p]);
 		}

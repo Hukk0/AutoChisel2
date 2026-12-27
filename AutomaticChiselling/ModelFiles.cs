@@ -7,20 +7,16 @@ namespace AutomaticChiselling;
 /// <summary>
 /// Model files in autochisel/models. A model is known by its name (file name without extension) and is
 /// either a compact file (.chisel, what the mod writes, with the model's materials inside) or a MagicaVoxel
-/// .vox (dropped in by the player, or written by older versions). An .acm (older versions' compact file) is
-/// the same as a .chisel and is renamed to one by <see cref="ModelMaterials.Migrate"/>; until then it is read
-/// as it is. When several exist under one name the compact one is the model.
+/// .vox (dropped in by the player). When both exist under one name the compact one is the model.
 /// </summary>
 public static class ModelFiles
 {
 	public const string CompactExt = CompactModelFile.Extension;
 
-	public const string LegacyCompactExt = CompactModelFile.LegacyExtension;
-
 	public const string VoxExt = ".vox";
 
 	/// <summary>Model extensions, the one that wins first.</summary>
-	private static readonly string[] Extensions = new string[3] { CompactExt, LegacyCompactExt, VoxExt };
+	private static readonly string[] Extensions = new string[2] { CompactExt, VoxExt };
 
 	/// <summary>Where "→ .vox" puts its files: outside the models folder, so they are not listed as models.</summary>
 	public static string Exports => Path.Combine(ModPaths.Root, "exports");
@@ -54,10 +50,10 @@ public static class ModelFiles
 		return Path.Combine(ModPaths.Models, name) + CompactExt;
 	}
 
-	/// <summary>A compact model file: .chisel, or an older version's .acm.</summary>
+	/// <summary>A compact model file (.chisel).</summary>
 	public static bool IsCompactName(string fileNameOrPath)
 	{
-		return fileNameOrPath != null && (fileNameOrPath.EndsWith(CompactExt, StringComparison.OrdinalIgnoreCase) || fileNameOrPath.EndsWith(LegacyCompactExt, StringComparison.OrdinalIgnoreCase));
+		return fileNameOrPath != null && fileNameOrPath.EndsWith(CompactExt, StringComparison.OrdinalIgnoreCase);
 	}
 
 	public static bool IsModelFile(string fileNameOrPath)
@@ -118,7 +114,7 @@ public static class ModelFiles
 		{
 			foreach (string file in Directory.GetFiles(models, "*" + ext))
 			{
-				// "*.acm" also matches longer extensions that start the same.
+				// "*.vox" also matches longer extensions that start the same.
 				if (file.EndsWith(ext, StringComparison.OrdinalIgnoreCase) && names.Add(Path.GetFileNameWithoutExtension(file)))
 				{
 					list.Add(file);
@@ -152,7 +148,7 @@ public static class ModelFiles
 		{
 			return list;
 		}
-		// In the order of Extensions, so a .chisel wins over an .acm and both over a .vox of the same name.
+		// In the order of Extensions, so a .chisel wins over a .vox of the same name.
 		foreach (string ext in Extensions)
 		{
 			foreach (string file in files)

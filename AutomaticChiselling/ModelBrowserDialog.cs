@@ -9,6 +9,7 @@ using Newtonsoft.Json;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
 using ActionConsumable = Vintagestory.API.Common.ActionConsumable;
+using Block = Vintagestory.API.Common.Block;
 using Vintagestory.API.MathTools;
 
 namespace AutomaticChiselling;
@@ -357,29 +358,17 @@ public partial class ModelBrowserDialog : GuiDialog
         return num;
     }
 
-    /// <summary>Older versions' .acm files and json materials into .chisel models (cheap when already done).</summary>
-    private void LoadPersistedMappings()
-    {
-        try
-        {
-            ModelMaterials.Migrate(msg => capi.Logger.Warning("[AutoChisel] " + msg));
-        }
-        catch (Exception ex)
-        {
-            capi.Logger.Warning("[AutoChisel] Failed to move materials into the models: " + ex.Message);
-        }
-    }
-
     /// <summary>
     /// Writes changed materials into their model files. A .vox can't hold them: such a model is converted to
-    /// .chisel (one at a time, like "→ .chisel" does), and its materials go into the new file.
+    /// .chisel (one at a time, like "→ .chisel" does), and its materials go into the new file. Until then they are
+    /// only in memory, so this goes on with the browser closed, and every conversion calls it when it is done.
     /// </summary>
     private void SavePersistedMappings()
     {
         try
         {
             ModelMaterials.FlushAll(msg => capi.Logger.Warning("[AutoChisel] " + msg));
-            if (!convertBusy && IsOpened())
+            if (!convertBusy)
             {
                 string next = ModelMaterials.VoxWithMaterials().FirstOrDefault(n => !autoConvertFailed.Contains(n));
                 if (next != null)
@@ -403,10 +392,12 @@ public partial class ModelBrowserDialog : GuiDialog
         onModelSelected = onSelected;
         onGeneratedModel = onGenerated;
         LoadGenerators();
-        LoadPersistedMappings();
     }
 
     private bool generatorsLoading;
+
+    /// <summary>The generators were asked for while they were being loaded.</summary>
+    private bool generatorsAskedAgain;
 
     /// <summary>
     /// Loads user generators. Unchanged scripts come from cache instantly; otherwise compilation runs
@@ -414,31 +405,45 @@ public partial class ModelBrowserDialog : GuiDialog
     /// </summary>
     private void LoadGenerators()
     {
-        if (ScriptLoader.IsUpToDate())
+        if (generatorsLoading)
         {
-            SetGenerators(ScriptLoader.LoadUserGenerators(capi));
+            // The script this call is about may have come too late for the load under way.
+            generatorsAskedAgain = true;
+            return;
+        }
+        if (ScriptLoader.LoadedGenerators() is List<IShapeGenerator> loaded)
+        {
+            SetGenerators(loaded);
             KeepGeneratorParams(ActivePreview.ParametersFor);
             return;
         }
-        if (generatorsLoading)
-        {
-            return;
-        }
         generatorsLoading = true;
+        generatorsAskedAgain = false;
         BackgroundWork.Run(capi, () => ScriptLoader.LoadUserGenerators(capi), delegate (List<IShapeGenerator> list)
         {
             generatorsLoading = false;
             SetGenerators(list);
             KeepGeneratorParams(ActivePreview.ParametersFor);
             generatorState.Signature = null;
-            if (IsOpened())
-            {
-                SetupDialog();
-            }
+            AfterGeneratorsLoaded();
         }, delegate
         {
             generatorsLoading = false;
+            AfterGeneratorsLoaded();
         });
+    }
+
+    private void AfterGeneratorsLoaded()
+    {
+        if (generatorsAskedAgain)
+        {
+            LoadGenerators();
+        }
+        // The other tabs show nothing of the generators: what the player does there goes on undisturbed.
+        if (IsOpened() && (currentTab == 1 || currentTab == TAB_CATALOG))
+        {
+            SetupDialog();
+        }
     }
 
     /// <summary>Replaces the generators, sorted by their shown names; the selected one stays selected when its place changes.</summary>
@@ -667,8 +672,8 @@ public partial class ModelBrowserDialog : GuiDialog
         {
             currentFolder = "";
         }
-        // .acm files dropped in since are renamed; materials of files changed outside are read again.
-        LoadPersistedMappings();
+        // Materials that waited for their file are written; those of files changed outside are read again.
+        ModelMaterials.FlushAll(msg => capi.Logger.Warning("[AutoChisel] " + msg));
         ModelMaterials.Refresh();
         foreach (string text in ModelFiles.GetAllRecursive())
         {
@@ -2002,8 +2007,10 @@ public partial class ModelBrowserDialog : GuiDialog
             return true;
         }, ElementBounds.Fixed(num, y, 32.0, 28.0), EnumButtonStyle.Small));
         AddGeneratorChoiceBox(area, num + 36.0, y, 228.0);
-        CairoFont pageTitleFont = CairoFont.WhiteSmallishText().WithWeight(FontWeight.Bold);
-        area.Add(new GuiElementStaticText(capi, Ellipsize(pageTitleFont, Lang.T("Your own generator"), 192.0), EnumTextOrientation.Center, ElementBounds.Fixed(num + 40.0, TextTop(pageTitleFont, y), 204.0, LineH(pageTitleFont) + 2.0), pageTitleFont));
+        // Until the first list is there: why there is nothing else to choose.
+        string pageTitle = (generatorsLoading && generators.Count == 0) ? Lang.L("Loading generators…", "Загрузка генераторов…") : Lang.T("Your own generator");
+        CairoFont pageTitleFont = ChoiceFontFor(CairoFont.WhiteSmallishText().WithWeight(FontWeight.Bold), pageTitle, 192.0);
+        area.Add(new GuiElementStaticText(capi, Ellipsize(pageTitleFont, pageTitle, 192.0), EnumTextOrientation.Center, ElementBounds.Fixed(num + 40.0, TextTop(pageTitleFont, y), 204.0, LineH(pageTitleFont) + 2.0), pageTitleFont));
         area.Add(new FixedSizeTextButton(capi, ">", CairoFont.ButtonText(), CairoFont.ButtonPressedText(), delegate
         {
             selectedGenerator = wrap(selectedGenerator + 1);
@@ -2720,7 +2727,7 @@ public partial class ModelBrowserDialog : GuiDialog
         byte[][] ov = ((mapping != null) ? BlockColorPicker.BuildPaletteOverride(capi, mapping, AllPaletteIndices) : null);
         // The card view gets its colours now, even while a software picture is still being drawn:
         // otherwise a new model would show up in its raw colours until that job ends.
-        importGpu?.SetPaletteFor(st, ov);
+        importGpu?.SetPaletteFor(st, ov, null, BlockColorPicker.BuildPaletteBlocks(capi, mapping?.Assignments));
         if (importTexBusy)
         {
             importTexDirty = true;
@@ -3387,7 +3394,6 @@ public partial class ModelBrowserDialog : GuiDialog
         bool render = GenRenderAllowed;
         byte[][] overrideAll = ((state.Mapping != null && !state.Mapping.IsEmpty) ? BlockColorPicker.BuildPaletteOverride(capi, state.Mapping, AllPaletteIndices) : null);
         PrepareGenerator(currentGen, paramsCopy);
-        state.Gpu?.SetPalette(overrideAll);
         state.Generation.Run(capi, delegate
         {
             MemoryBudget.Begin(job);
@@ -3452,6 +3458,8 @@ public partial class ModelBrowserDialog : GuiDialog
             state.Storage = res.Storage;
             state.Shape = res.Shape;
             state.ShapeSignature = sig;
+            // The old model keeps its colours until the new one is shown.
+            state.Gpu?.SetPaletteFor(res.Storage, overrideAll, null, PreviewBlocks(state));
             // A picture is shown head-on, a model at an angle (the picture drawn above is redone below if this turns the camera).
             ApplyAutoView(res.Dims, state.Gpu, ref state.Yaw, ref state.Pitch, ref state.ViewKind, false);
             state.Texture?.Dispose();
@@ -3494,6 +3502,12 @@ public partial class ModelBrowserDialog : GuiDialog
         ActivePreview.Signature = null;
     }
 
+    /// <summary>The blocks the generator's model gets: picked by the player, or by the generator itself (pixel art).</summary>
+    private Block[] PreviewBlocks(GeneratorPreview state)
+    {
+        return BlockColorPicker.BuildPaletteBlocks(capi, (state.Mapping != null && !state.Mapping.IsEmpty) ? state.Mapping.Assignments : state.Shape?.Materials);
+    }
+
     private byte[][] BuildGenPaletteOverride(VoxelsStorage storage)
     {
         if (ActivePreview.Mapping == null || ActivePreview.Mapping.IsEmpty)
@@ -3522,7 +3536,7 @@ public partial class ModelBrowserDialog : GuiDialog
         double yaw = state.Yaw;
         double pitch = state.Pitch;
         byte[][] ov = BuildGenPaletteOverride(st);
-        state.Gpu?.SetPalette(ov);
+        state.Gpu?.SetPaletteFor(st, ov, null, PreviewBlocks(state));
         state.Render.Run(capi, () => ModelPreview.Render3D(ModelPreview.GetSurface(st), 280, yaw, pitch, ov), delegate (ImageSurface img)
         {
             state.Rendering = false;

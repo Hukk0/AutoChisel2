@@ -6,8 +6,6 @@ It is made for big models. A `.vox` spends 4 bytes on every voxel and has a size
 
 **The format is public.** Anyone may read and write `.chisel` files in their own programs, mods and tools, free of charge and without asking. This document may be copied and translated.
 
-Older versions of the mod wrote `.acm` files: the same layout with the magic `ACM1` and no materials. They are read the same way.
-
 ## Overview
 
 All numbers are little endian. Offsets are from the start of the file.
@@ -28,7 +26,7 @@ Coordinates are the game's: **X** east, **Y** up, **Z** south. Voxel coordinates
 
 | Offset | Type | Field |
 |---|---|---|
-| 0 | uint32 | magic `0x4C534843` = ASCII `CHSL` (`ACM1` in an old `.acm`) |
+| 0 | uint32 | magic `0x4C534843` = ASCII `CHSL` |
 | 4 | uint16 | version, currently `1` |
 | 6 | uint8 | compression of the groups: `0` none, `1` Deflate (raw, RFC 1951), `2` Brotli |
 | 7 | uint8 | flags: bit 0 = block aligned (keep the model on the 16-voxel grid it was drawn on; otherwise empty margins may be cut off when placing) |
@@ -97,7 +95,7 @@ The voxels end where the last group ends. Then come the extras and a 16-byte tai
 | −8 | uint32 | checksum of the extras, see [Hash](#hash) |
 | −4 | uint32 | magic `0x58534843` = ASCII `CHSX` |
 
-A file without a valid tail (wrong magic, bad offset or checksum, an `.acm`) is a model without materials. The extras are at most 16 MiB.
+A file without a valid tail (wrong magic, bad offset or checksum) is a model without materials. The extras are at most 16 MiB.
 
 Because the extras come last, changing a model's materials rewrites only the end of the file. The mod keeps the file's modification time when it does that, since the voxels did not change.
 
@@ -194,7 +192,7 @@ public static class ChiselReader
         byte[] f = File.ReadAllBytes(path);
         ReadOnlySpan<byte> s = f;
         uint magic = BinaryPrimitives.ReadUInt32LittleEndian(s);
-        if (magic != 0x4C534843 && magic != 0x314D4341) throw new InvalidDataException("not a .chisel file");
+        if (magic != 0x4C534843) throw new InvalidDataException("not a .chisel file");
         if (BinaryPrimitives.ReadUInt16LittleEndian(s[4..]) != 1) throw new InvalidDataException("unknown version");
         byte compression = f[6];
         int groups = BinaryPrimitives.ReadInt32LittleEndian(s[20..]);

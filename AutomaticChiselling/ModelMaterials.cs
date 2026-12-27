@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Newtonsoft.Json;
 
 namespace AutomaticChiselling;
 
@@ -37,10 +36,8 @@ public sealed class ModelExtras
 /// <summary>
 /// Materials of every model, by model name. They live inside the model file (.chisel), so a model sent to
 /// someone else arrives with its materials, and a renamed or moved model keeps them without any bookkeeping.
-/// A plain .vox can't hold them: its materials wait in the json files older versions kept for every model
-/// (material_mappings.json, original_materials.json, material_rules.json) until it is converted.
-/// <see cref="Migrate"/> turns .acm files into .chisel and moves the materials from those json files into the
-/// models (a .bak copy of each json file is kept).
+/// A plain .vox can't hold them: its materials stay in memory until it is converted (the browser does that by
+/// itself, see <see cref="VoxWithMaterials"/>) and then go into the new file.
 /// Changes stay in memory until <see cref="FlushAll"/>.
 /// </summary>
 public static class ModelMaterials
@@ -49,7 +46,7 @@ public static class ModelMaterials
     {
         public ModelExtras Extras = new ModelExtras();
 
-        /// <summary>The extras as they were last read or written: what is in the file (or the json files) now.</summary>
+        /// <summary>The extras as they were last read or written: what is in the file now.</summary>
         public byte[] Saved = Array.Empty<byte>();
 
         /// <summary>The file they were read from, and its length and time then.</summary>
@@ -63,10 +60,6 @@ public static class ModelMaterials
     private static readonly object sync = new object();
 
     private static readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
-
-    private static Legacy legacy;
-
-    private static Legacy Old => legacy ??= Legacy.Load();
 
     // ---------------------------------------------------------------- reading
 
@@ -170,10 +163,6 @@ public static class ModelMaterials
                 return;
             }
             entries.Remove(name);
-            if (Old.Remove(name))
-            {
-                Old.Save();
-            }
         }
     }
 
@@ -191,23 +180,27 @@ public static class ModelMaterials
                 Stamp(e, ModelFiles.Find(newName));
                 entries[newName] = e;
             }
-            if (Old.Rename(oldName, newName))
-            {
-                Old.Save();
-            }
         }
     }
 
     /// <summary>
-    /// Writes every changed model's materials: into its file, or for a .vox into the old json files. A model
-    /// whose file does not exist yet keeps them in memory until it does. Returns how many models could not
-    /// be written (their changes stay and are tried again next time).
+    /// Writes every changed model's materials into its file. A .vox, or a model whose file does not exist yet,
+    /// keeps them in memory until there is a file that can hold them. Returns how many models could not be
+    /// written (their changes stay and are tried again next time).
     /// </summary>
     public static int FlushAll(Action<string> log = null)
     {
         lock (sync)
         {
-            return FlushLocked(log);
+            int failed = 0;
+            foreach (KeyValuePair<string, Entry> kv in entries)
+            {
+                if (!Flush(kv.Key, kv.Value, log))
+                {
+                    failed++;
+                }
+            }
+            return failed;
         }
     }
 
@@ -217,14 +210,17 @@ public static class ModelMaterials
         lock (sync)
         {
             List<string> list = new List<string>();
-            foreach (string name in Old.Names())
+            foreach (KeyValuePair<string, Entry> kv in entries)
             {
-                string path = ModelFiles.Find(name);
-                ModelExtras x = Old.Get(name);
-                if (path != null && path.EndsWith(ModelFiles.VoxExt, StringComparison.OrdinalIgnoreCase) && x != null
-                    && ((x.Current != null && !x.Current.IsEmpty) || (x.Rules != null && !x.Rules.IsEmpty)))
+                ModelExtras x = kv.Value.Extras;
+                if ((x.Current == null || x.Current.IsEmpty) && (x.Rules == null || x.Rules.IsEmpty))
                 {
-                    list.Add(name);
+                    continue;
+                }
+                string path = ModelFiles.Find(kv.Key);
+                if (path != null && !ModelFiles.IsCompactName(path))
+                {
+                    list.Add(kv.Key);
                 }
             }
             return list;
@@ -260,103 +256,7 @@ public static class ModelMaterials
         }
     }
 
-    /// <summary>
-    /// Older versions' files: every .acm becomes .chisel (the same file; the new name only), and materials
-    /// kept in the json files move into the models that can hold them. Cheap when there is nothing to do.
-    /// </summary>
-    public static void Migrate(Action<string> log = null)
-    {
-        lock (sync)
-        {
-            string models = ModPaths.Models;
-            if (!Directory.Exists(models))
-            {
-                return;
-            }
-            string[] acms;
-            try
-            {
-                acms = Directory.GetFiles(models, "*" + CompactModelFile.LegacyExtension, SearchOption.AllDirectories);
-            }
-            catch
-            {
-                acms = Array.Empty<string>();
-            }
-            foreach (string acm in acms)
-            {
-                if (!acm.EndsWith(CompactModelFile.LegacyExtension, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                string target = Path.ChangeExtension(acm, CompactModelFile.Extension);
-                if (File.Exists(target))
-                {
-                    continue;
-                }
-                try
-                {
-                    File.Move(acm, target);
-                    entries.Remove(ModelFiles.NameFromPath(acm));
-                }
-                catch (Exception ex)
-                {
-                    log?.Invoke("Can't rename " + acm + ": " + ex.Message);
-                }
-            }
-            List<string> names = Old.Names();
-            if (names.Count == 0)
-            {
-                return;
-            }
-            foreach (string name in names)
-            {
-                if (ModelFiles.Find(name) == null)
-                {
-                    // Materials of a model that is gone (the .bak copy still has them).
-                    Old.Remove(name);
-                }
-            }
-            FlushLocked(log);
-        }
-    }
-
     // ---------------------------------------------------------------- inside
-
-    /// <summary>
-    /// Flushes every entry. Models the json files still hold materials for, whose file can hold them now (an
-    /// .acm renamed, a .vox converted), are read first, which takes the json materials in; once in the file
-    /// (or when the file had its own), the json copy is dropped.
-    /// </summary>
-    private static int FlushLocked(Action<string> log)
-    {
-        List<string> adopt = new List<string>();
-        foreach (string name in Old.Names())
-        {
-            string path = ModelFiles.Find(name);
-            if (path != null && ModelFiles.IsCompactName(path))
-            {
-                EntryOf(name);
-                adopt.Add(name);
-            }
-        }
-        int failed = 0;
-        foreach (KeyValuePair<string, Entry> kv in entries)
-        {
-            if (!Flush(kv.Key, kv.Value, log))
-            {
-                failed++;
-            }
-        }
-        foreach (string name in adopt)
-        {
-            if (entries.TryGetValue(name, out Entry e) && !IsDirty(e))
-            {
-                Old.Remove(name);
-            }
-        }
-        Old.Save();
-        return failed;
-    }
 
     private static Entry EntryOf(string name)
     {
@@ -367,38 +267,17 @@ public static class ModelMaterials
         e = new Entry();
         string path = ModelFiles.Find(name);
         Stamp(e, path);
-        ModelExtras inFile = null;
-        bool compact = path != null && ModelFiles.IsCompactName(path);
-        if (compact)
+        if (path != null && ModelFiles.IsCompactName(path))
         {
             try
             {
-                inFile = CompactModelFile.ReadExtras(path);
+                e.Extras = CompactModelFile.ReadExtras(path) ?? new ModelExtras();
             }
             catch
             {
             }
         }
-        ModelExtras old = Old.Get(name);
-        e.Extras = inFile ?? new ModelExtras();
-        e.Saved = CompactModelFile.EncodeExtras(compact ? inFile : old);
-        // What the file does not have yet comes from the json files (a model of an older version, or a .vox);
-        // for a model file that is a change, written by the next flush.
-        if (old != null)
-        {
-            if ((e.Extras.Current == null || e.Extras.Current.IsEmpty) && old.Current != null && !old.Current.IsEmpty)
-            {
-                e.Extras.Current = old.Current.Clone();
-            }
-            if ((e.Extras.Original == null || e.Extras.Original.IsEmpty) && old.Original != null && !old.Original.IsEmpty)
-            {
-                e.Extras.Original = old.Original.Clone();
-            }
-            if ((e.Extras.Rules == null || e.Extras.Rules.IsEmpty) && old.Rules != null && !old.Rules.IsEmpty)
-            {
-                e.Extras.Rules = old.Rules.Clone();
-            }
-        }
+        e.Saved = CompactModelFile.EncodeExtras(e.Extras);
         entries[name] = e;
         return e;
     }
@@ -416,28 +295,20 @@ public static class ModelMaterials
             return true;
         }
         string path = ModelFiles.Find(name);
-        if (path == null)
+        if (path == null || !ModelFiles.IsCompactName(path))
         {
             return true;
         }
-        if (ModelFiles.IsCompactName(path))
+        try
         {
-            try
-            {
-                CompactModelFile.WriteExtras(path, e.Extras);
-            }
-            catch (Exception ex)
-            {
-                log?.Invoke("Can't save the materials of " + name + ": " + ex.Message);
-                return false;
-            }
-            Stamp(e, path);
-            Old.Remove(name);
+            CompactModelFile.WriteExtras(path, e.Extras);
         }
-        else
+        catch (Exception ex)
         {
-            Old.Set(name, e.Extras);
+            log?.Invoke("Can't save the materials of " + name + ": " + ex.Message);
+            return false;
         }
+        Stamp(e, path);
         e.Saved = now;
         return true;
     }
@@ -479,179 +350,6 @@ public static class ModelMaterials
         catch
         {
             return false;
-        }
-    }
-
-    /// <summary>The json files older versions kept every model's materials in; now only for .vox models.</summary>
-    private sealed class Legacy
-    {
-        private Dictionary<string, MaterialMapping> current = new Dictionary<string, MaterialMapping>(StringComparer.OrdinalIgnoreCase);
-
-        private Dictionary<string, MaterialMapping> original = new Dictionary<string, MaterialMapping>(StringComparer.OrdinalIgnoreCase);
-
-        private Dictionary<string, MaterialRuleSet> rules = new Dictionary<string, MaterialRuleSet>(StringComparer.OrdinalIgnoreCase);
-
-        private bool changed;
-
-        private static string CurrentFile => ModPaths.MappingsFile;
-
-        private static string OriginalFile => Path.Combine(ModPaths.Root, "original_materials.json");
-
-        private static string RulesFile => ModPaths.MaterialRulesFile;
-
-        public static Legacy Load()
-        {
-            Legacy l = new Legacy();
-            foreach (KeyValuePair<string, MaterialMapping> kv in Read<Dictionary<string, MaterialMapping>>(CurrentFile) ?? new Dictionary<string, MaterialMapping>())
-            {
-                if (kv.Value != null && !kv.Value.IsEmpty)
-                {
-                    l.current[kv.Key] = kv.Value;
-                }
-            }
-            foreach (KeyValuePair<string, MaterialMapping> kv in Read<Dictionary<string, MaterialMapping>>(OriginalFile) ?? new Dictionary<string, MaterialMapping>())
-            {
-                if (kv.Value != null && !kv.Value.IsEmpty)
-                {
-                    l.original[kv.Key] = kv.Value;
-                }
-            }
-            foreach (KeyValuePair<string, MaterialRuleSet> kv in Read<Dictionary<string, MaterialRuleSet>>(RulesFile) ?? new Dictionary<string, MaterialRuleSet>())
-            {
-                if (kv.Value?.ByCode == null)
-                {
-                    continue;
-                }
-                // Read again into a set that compares codes without case, as the rules are looked up.
-                MaterialRuleSet set = new MaterialRuleSet();
-                foreach (KeyValuePair<string, MaterialRule> r in kv.Value.ByCode)
-                {
-                    if (r.Value != null)
-                    {
-                        set.ByCode[r.Key] = r.Value;
-                    }
-                }
-                if (!set.IsEmpty)
-                {
-                    l.rules[kv.Key] = set;
-                }
-            }
-            return l;
-        }
-
-        /// <summary>Reads a json file; the first time it is about to change, a .bak copy is left next to it.</summary>
-        private static T Read<T>(string file) where T : class
-        {
-            try
-            {
-                if (!File.Exists(file))
-                {
-                    return null;
-                }
-                string bak = file + ".bak";
-                if (!File.Exists(bak))
-                {
-                    File.Copy(file, bak);
-                }
-                return JsonConvert.DeserializeObject<T>(File.ReadAllText(file));
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        public List<string> Names()
-        {
-            HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            set.UnionWith(current.Keys);
-            set.UnionWith(original.Keys);
-            set.UnionWith(rules.Keys);
-            return new List<string>(set);
-        }
-
-        public ModelExtras Get(string name)
-        {
-            current.TryGetValue(name, out MaterialMapping c);
-            original.TryGetValue(name, out MaterialMapping o);
-            rules.TryGetValue(name, out MaterialRuleSet r);
-            if (c == null && o == null && r == null)
-            {
-                return null;
-            }
-            return new ModelExtras { Current = c, Original = o, Rules = r };
-        }
-
-        public void Set(string name, ModelExtras x)
-        {
-            Remove(name);
-            if (x.Current != null && !x.Current.IsEmpty)
-            {
-                current[name] = x.Current.Clone();
-            }
-            if (x.Original != null && !x.Original.IsEmpty)
-            {
-                original[name] = x.Original.Clone();
-            }
-            if (x.Rules != null && !x.Rules.IsEmpty)
-            {
-                rules[name] = x.Rules.Clone();
-            }
-            changed = true;
-        }
-
-        public bool Remove(string name)
-        {
-            bool any = current.Remove(name) | original.Remove(name) | rules.Remove(name);
-            changed |= any;
-            return any;
-        }
-
-        public bool Rename(string oldName, string newName)
-        {
-            ModelExtras x = Get(oldName);
-            if (x == null)
-            {
-                return false;
-            }
-            Remove(oldName);
-            Set(newName, x);
-            return true;
-        }
-
-        /// <summary>Writes the files that changed; a file with nothing left in it is removed.</summary>
-        public void Save()
-        {
-            if (!changed)
-            {
-                return;
-            }
-            changed = false;
-            Write(CurrentFile, current);
-            Write(OriginalFile, original);
-            Write(RulesFile, rules);
-        }
-
-        private static void Write<T>(string file, Dictionary<string, T> data)
-        {
-            try
-            {
-                if (data.Count == 0)
-                {
-                    if (File.Exists(file))
-                    {
-                        File.Delete(file);
-                    }
-                    return;
-                }
-                Directory.CreateDirectory(Path.GetDirectoryName(file));
-                string tmp = file + ".tmp";
-                File.WriteAllText(tmp, JsonConvert.SerializeObject(data, Formatting.Indented));
-                File.Move(tmp, file, overwrite: true);
-            }
-            catch
-            {
-            }
         }
     }
 }
