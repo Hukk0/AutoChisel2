@@ -215,6 +215,7 @@ public sealed partial class GpuModelView
 		GL.EnableVertexAttribArray(0);
 		GL.VertexAttribIPointer(0, 4, VertexAttribIntegerType.UnsignedShort, 4 * sizeof(ushort), IntPtr.Zero);
 		GL.VertexAttribDivisor(0, 1);
+		BindCubeCorners();
 		GL.BindVertexArray(prevVao);
 		GL.BindBuffer(BufferTarget.ArrayBuffer, prevBuf);
 		capCount[p] = data.Length / 4;
@@ -288,7 +289,7 @@ public sealed partial class GpuModelView
 			GL.Uniform4(shader.Cap, (axis == 0) ? 1f : 0f, (axis == 1) ? 1f : 0f, (axis == 2) ? 1f : 0f, plane);
 			GL.Uniform1(shader.Cell, (float)(1 << capKey[p].PlaneLevel));
 			GL.BindVertexArray(capVao[p]);
-			GL.DrawArraysInstanced(PrimitiveType.Triangles, 0, 18, capCount[p]);
+			DrawCubes(capCount[p]);
 		}
 	}
 

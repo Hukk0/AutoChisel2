@@ -252,7 +252,7 @@ public class GeneratedShape
 	}
 
 	/// <summary>Finds a cell of <see cref="solid"/>.</summary>
-	private sealed class SolidIndex
+	internal sealed class SolidIndex
 	{
 		private readonly SourceVoxels.Cell[] cells;
 

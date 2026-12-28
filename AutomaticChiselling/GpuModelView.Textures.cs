@@ -44,6 +44,7 @@ public sealed partial class GpuModelView
 	private void FreeTextures()
 	{
 		ForgetBehindGlass();
+		ForgetGlassPoints();
 		ForgetWhole();
 		hasGlassFor = default;
 		textures?.Dispose();
@@ -150,10 +151,13 @@ public sealed partial class GpuModelView
 		GL.Enable(EnableCap.Blend);
 		GL.BlendFuncSeparate(BlendingFactorSrc.One, BlendingFactorDest.One, BlendingFactorSrc.Zero, BlendingFactorDest.OneMinusSrcAlpha);
 		GL.Uniform1(textured.Pass, 1);
-		DrawFaces(m, level);
+		RequestGlassPoints(m, level);
+		bool own = glassPointsReady;
+		int points = own ? glassPointsVao : vao[level], count = own ? glassPointsCount : instances[level];
+		DrawFaces(m, level, points, count);
 		// The far sides of the glass.
 		GL.Uniform3(textured.Sign, -viewSign[0], -viewSign[1], -viewSign[2]);
-		DrawFaces(m, level);
+		DrawFaces(m, level, points, count);
 		if (withWhole)
 		{
 			DrawWhole(m, 1);
@@ -295,6 +299,61 @@ void main()
 		return hasGlass;
 	}
 
+	// ------------------------------------------------------------------ the see-through points by themselves
+
+	// The two passes for glass would otherwise send the whole model through the card twice more, for a few windows.
+	private int glassPointsVao, glassPointsVbo, glassPointsCount;
+
+	/// <summary>The textures and the level the points were made or asked for. Until they are ready all points are drawn.</summary>
+	private (BlockTextureSet set, int level) glassPointsFor;
+
+	private bool glassPointsReady;
+
+	private void ForgetGlassPoints()
+	{
+		if (glassPointsVao != 0)
+		{
+			GL.DeleteVertexArray(glassPointsVao);
+			GL.DeleteBuffer(glassPointsVbo);
+		}
+		glassPointsVao = glassPointsVbo = glassPointsCount = 0;
+		glassPointsFor = default;
+		glassPointsReady = false;
+	}
+
+	private void RequestGlassPoints(ModelPreview.SurfaceModel m, int level)
+	{
+		if (glassPointsFor == (textures, level))
+		{
+			return;
+		}
+		ForgetGlassPoints();
+		var asked = glassPointsFor = (textures, level);
+		bool[] clear = textures.Translucent ?? new bool[256];
+		int bx = baseX, by = baseY, bz = baseZ, gen = modelGen;
+		BackgroundWork.RunModel(capi, () => PackOnly(ModelPreview.GetLod(m, level), clear, bx, by, bz), delegate (Packed data)
+		{
+			using var release = data;
+			// Another model, other blocks or another level came meanwhile.
+			if (disposed || gen != modelGen || glassPointsFor != asked)
+			{
+				return;
+			}
+			if (data != null)
+			{
+				(glassPointsVao, glassPointsVbo) = UploadPacked(data);
+				glassPointsCount = data.Data.Length / data.Stride;
+			}
+			glassPointsReady = true;
+		}, delegate (Exception e)
+		{
+			if (e is not OperationCanceledException)
+			{
+				capi.Logger.Warning("[AutoChisel] Preview draws glass the slow way: " + e.Message);
+			}
+		}, superseded: previewWork.Token);
+	}
+
 	private int behindVao, behindVbo, behindCount;
 
 	/// <summary>The textures (with their see-through materials) the faces were made or asked for.</summary>
@@ -360,7 +419,7 @@ void main()
 		GL.Uniform1(shader.PerFace, 0);
 		GL.BindVertexArray(points);
 		SetCutUniforms(m);
-		GL.DrawArraysInstanced(PrimitiveType.Triangles, 0, 18, count);
+		DrawCubes(count);
 	}
 
 	// ------------------------------------------------------------------ the button

@@ -13,7 +13,8 @@ namespace AutomaticChiselling;
 /// (smoother edges) and only when the view, model or colours change.
 /// Controls: left drag rotates, wheel zooms to the cursor, right drag pans, middle click resets.
 /// The slice button in the corner cuts the picture open (GpuModelView.Cut.cs); the model itself is never touched.
-/// The button in the upper corner shows the blocks' real textures (GpuModelView.Textures.cs).
+/// The button in the upper left corner shows the blocks' real textures (GpuModelView.Textures.cs), the one in the
+/// upper right corner opens the editor over the whole screen (GpuModelView.Expand.cs).
 /// Main thread only, except the instance data, which is packed on a worker thread.
 /// </summary>
 public sealed partial class GpuModelView : IDisposable
@@ -120,12 +121,26 @@ int tile(ivec3 p, int face, int turn, int w, int n)
 #endif
 void main()
 {
-    int slot = gl_VertexID / 6;
-    int corner = gl_VertexID - slot * 6;
+    int slot = gl_VertexID / 4;
+    int c = gl_VertexID - slot * 4;
     int faces = int(aInst.w >> 8u);
     int mat = int(aInst.w & 255u);
     bool pos = uSign[slot] > 0;
     int bit = pos ? (1 << (slot * 2)) : (2 << (slot * 2));
+    for (int i = 0; i < 6; i++) gl_ClipDistance[i] = 1.0;
+    // Most sides are covered by other voxels: out before anything is looked up.
+    if ((faces & bit) == 0)
+    {
+        gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+        vColor = vec3(0.0);
+#ifdef TEXTURED
+        vUv = vec2(0.0);
+        vLayer = vOver = -1;
+        vOverTint = vec3(1.0);
+        vShine = 0.0;
+#endif
+        return;
+    }
     if (uPerFace != 0)
     {
         // Coarse points: one material per face direction (+X, -X, +Y, -Y, +Z, -Z), two per component.
@@ -144,15 +159,12 @@ void main()
     // Drawn as whole blocks instead (GpuModelView.Whole.cs).
     if (uWhole != 0 && (about.y & 4u) != 0u) pc.a = 0.0;
 #endif
-    for (int i = 0; i < 6; i++) gl_ClipDistance[i] = 1.0;
-    if ((faces & bit) == 0 || pc.a < 0.5)
+    if (pc.a < 0.5)
     {
         gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
         vColor = vec3(0.0);
         return;
     }
-    int c = corner < 3 ? corner : corner - 2;
-    if (corner == 3) c = 0;
     vec2 q = vec2((c == 1 || c == 2) ? 1.0 : 0.0, (c >= 2) ? 1.0 : 0.0);
     float plane = pos ? 1.0 : 0.0;
     vec3 p = slot == 0 ? vec3(plane, q.x, q.y) : (slot == 1 ? vec3(q.x, plane, q.y) : vec3(q.x, q.y, plane));
@@ -316,6 +328,34 @@ void main()
 			return 0;
 		}
 		return s;
+	}
+
+	// ------------------------------------------------------------------ the voxel's three sides
+
+	/// <summary>Two triangles for each of the three sides that can face the viewer, out of four corners each.</summary>
+	private static readonly byte[] CubeCorners = { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11 };
+
+	private static int cubeCorners;
+
+	/// <summary>Gives the bound vertex array the corners: shared by all of them and kept, like the programs.</summary>
+	private static void BindCubeCorners()
+	{
+		bool made = cubeCorners != 0;
+		if (!made)
+		{
+			cubeCorners = GL.GenBuffer();
+		}
+		GL.BindBuffer(BufferTarget.ElementArrayBuffer, cubeCorners);
+		if (!made)
+		{
+			GL.BufferData(BufferTarget.ElementArrayBuffer, CubeCorners.Length, CubeCorners, BufferUsageHint.StaticDraw);
+		}
+	}
+
+	/// <summary>Draws the points of the bound vertex array as voxels.</summary>
+	private static void DrawCubes(int count)
+	{
+		GL.DrawElementsInstanced(PrimitiveType.Triangles, CubeCorners.Length, DrawElementsType.UnsignedByte, IntPtr.Zero, count);
 	}
 
 	// ------------------------------------------------------------------ per view
@@ -556,6 +596,7 @@ void main()
 		model = m;
 		ForgetCut();
 		ForgetBehindGlass();
+		ForgetGlassPoints();
 		ForgetWhole();
 		modelGen++;
 		paletteDirty = true;
@@ -634,7 +675,7 @@ void main()
 		{
 			return false;
 		}
-		if (TexturesMouseDown(args) || CutMouseDown(args))
+		if (ExpandMouseDown(args) || TexturesMouseDown(args) || CutMouseDown(args))
 		{
 			args.Handled = true;
 			return true;
@@ -784,6 +825,7 @@ void main()
 		capi.Render.Render2DTexturePremultipliedAlpha(colorTex, (float)x, (float)y, (float)w, (float)h);
 		RenderCutBar(x, y, w, h);
 		RenderTexturesButton(x, y, w);
+		RenderExpandButton(x, y, w);
 		return true;
 	}
 
@@ -961,11 +1003,20 @@ void main()
 	/// <summary>The model's faces of one level and those of the slice, with the program in use.</summary>
 	private void DrawFaces(ModelPreview.SurfaceModel m, int level)
 	{
+		DrawFaces(m, level, vao[level], instances[level]);
+	}
+
+	/// <summary>The same with only some of the level's points.</summary>
+	private void DrawFaces(ModelPreview.SurfaceModel m, int level, int points, int count)
+	{
 		GL.Uniform1(shader.Cell, (float)(1 << level));
 		GL.Uniform1(shader.PerFace, perFace[level] ? 1 : 0);
-		GL.BindVertexArray(vao[level]);
 		SetCutUniforms(m);
-		GL.DrawArraysInstanced(PrimitiveType.Triangles, 0, 18, instances[level]);
+		if (count > 0)
+		{
+			GL.BindVertexArray(points);
+			DrawCubes(count);
+		}
 		DrawCutFaces();
 	}
 
@@ -1096,15 +1147,60 @@ void main()
 		}
 	}
 
-	private static void FillPacked(ModelPreview.SurfaceModel d, int bx, int by, int bz, Packed packed)
+	/// <summary>
+	/// Only the points of a level with one of the materials on any side, in the same order; null when there are none.
+	/// For levels that went through <see cref="Pack"/>.
+	/// </summary>
+	internal static Packed PackOnly(ModelPreview.SurfaceModel d, bool[] materials, int bx, int by, int bz)
+	{
+		int n = 0;
+		for (int i = 0; i < d.Count; i++)
+		{
+			if ((i & 16383) == 0) ModelMemoryWatch.Check();
+			n += HasAny(d, i, materials) ? 1 : 0;
+		}
+		if (n == 0)
+		{
+			return null;
+		}
+		int stride = (d.FaceMat != null) ? 8 : 4;
+		var packed = new Packed(n * stride, stride);
+		try
+		{
+			FillPacked(d, bx, by, bz, packed, materials);
+			return packed;
+		}
+		catch
+		{
+			packed.Dispose();
+			throw;
+		}
+	}
+
+	private static bool HasAny(ModelPreview.SurfaceModel d, int i, bool[] materials)
+	{
+		byte[] fm = d.FaceMat;
+		if (fm == null)
+		{
+			return materials[d.Mat[i]];
+		}
+		int f = i * 6;
+		return materials[fm[f]] || materials[fm[f + 1]] || materials[fm[f + 2]] || materials[fm[f + 3]] || materials[fm[f + 4]] || materials[fm[f + 5]];
+	}
+
+	private static void FillPacked(ModelPreview.SurfaceModel d, int bx, int by, int bz, Packed packed, bool[] only = null)
 	{
 		var data = packed.Data;
 		int stride = packed.Stride, n = d.Count;
 		var fm = d.FaceMat;
-		for (int i = 0; i < n; i++)
+		for (int i = 0, o = -stride; i < n; i++)
 		{
 			if ((i & 16383) == 0) ModelMemoryWatch.Check();
-			int o = i * stride;
+			if (only != null && !HasAny(d, i, only))
+			{
+				continue;
+			}
+			o += stride;
 			data[o] = (ushort)(d.GetX(i) - bx);
 			data[o + 1] = (ushort)(d.GetY(i) - by);
 			data[o + 2] = (ushort)(d.GetZ(i) - bz);
@@ -1120,14 +1216,20 @@ void main()
 		}
 	}
 
-	private unsafe void Upload(int level, Packed packed)
+	private void Upload(int level, Packed packed)
 	{
-		if (programFailed)
+		if (programFailed || packed.Data.IsEmpty)
 		{
 			return;
 		}
+		(vao[level], vbo[level]) = UploadPacked(packed);
+		instances[level] = packed.Data.Length / packed.Stride;
+		perFace[level] = packed.Stride == 8;
+	}
+
+	private static unsafe (int vao, int vbo) UploadPacked(Packed packed)
+	{
 		var data = packed.Data;
-		if (data.IsEmpty) return;
 		int strideBytes = packed.Stride * sizeof(ushort);
 		int b = GL.GenBuffer();
 		int a = GL.GenVertexArray();
@@ -1146,12 +1248,10 @@ void main()
 			GL.VertexAttribIPointer(1, 4, VertexAttribIntegerType.UnsignedShort, strideBytes, (IntPtr)8);
 			GL.VertexAttribDivisor(1, 1);
 		}
+		BindCubeCorners();
 		GL.BindVertexArray(prevVao);
 		GL.BindBuffer(BufferTarget.ArrayBuffer, prevBuf);
-		vao[level] = a;
-		vbo[level] = b;
-		instances[level] = data.Length / packed.Stride;
-		perFace[level] = packed.Stride == 8;
+		return (a, b);
 	}
 
 	private void UploadPalette()
@@ -1243,6 +1343,24 @@ void main()
 		fboW = fboH = 0;
 	}
 
+	/// <summary>
+	/// Hands over the last drawn picture of the tracked model, for showing it on after the model is unloaded: the software
+	/// picture has other shading, framing and no textures. Null when that model was not drawn yet. The caller disposes it.
+	/// </summary>
+	public LoadedTexture TakePicture()
+	{
+		if (disposed || !HasModel || !hasPicture || drawnLevel < 0 || colorTex == 0 || tracked == null || shownStorage != tracked)
+		{
+			return null;
+		}
+		var picture = new LoadedTexture(capi, colorTex, fboW, fboH);
+		colorTex = 0;
+		hasPicture = false;
+		FreeFbo();
+		dirty = true;
+		return picture;
+	}
+
 	private void FreeBuffers()
 	{
 		for (int i = 0; i < Levels; i++)
@@ -1283,6 +1401,9 @@ void main()
 			FreeTextures();
 			buttonTex?.Dispose();
 			buttonTex = null;
+			expandTex?.Dispose();
+			expandTex = null;
+			Expand = null;
 			FreeFbo();
 			if (paletteTex != 0)
 			{

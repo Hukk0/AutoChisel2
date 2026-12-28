@@ -659,9 +659,15 @@ public partial class ModelBrowserDialog : GuiDialog
 
     private void ScanFileList()
     {
+        // Rows of files that did not change are kept with their numbers and pictures: one deleted, renamed or added
+        // model must not make the whole list load again.
+        Dictionary<string, ModelInfo> known = new Dictionary<string, ModelInfo>();
         foreach (ModelInfo model in allModels)
         {
-            model.PreviewTexture?.Dispose();
+            if (!known.TryAdd(PreviewCache.ModelKey(model) + model.Extension, model))
+            {
+                model.PreviewTexture?.Dispose();
+            }
         }
         models.Clear();
         allModels.Clear();
@@ -680,7 +686,7 @@ public partial class ModelBrowserDialog : GuiDialog
             try
             {
                 FileInfo fileInfo = new FileInfo(text);
-                allModels.Add(new ModelInfo
+                ModelInfo row = new ModelInfo
                 {
                     FileName = ModelFiles.NameFromPath(text),
                     Extension = System.IO.Path.GetExtension(text).ToLowerInvariant(),
@@ -689,11 +695,20 @@ public partial class ModelBrowserDialog : GuiDialog
                     MtimeTicks = fileInfo.LastWriteTimeUtc.Ticks,
                     StatsLoaded = false,
                     TimeEstimateSP = "..."
-                });
+                };
+                if (known.Remove(PreviewCache.ModelKey(row) + row.Extension, out ModelInfo old))
+                {
+                    row = KeepRow(old, row);
+                }
+                allModels.Add(row);
             }
             catch
             {
             }
+        }
+        foreach (ModelInfo gone in known.Values)
+        {
+            gone.PreviewTexture?.Dispose();
         }
         // The list shows the open folder's own models; stats are worked out only for those.
         foreach (ModelInfo m in allModels)
@@ -706,6 +721,40 @@ public partial class ModelBrowserDialog : GuiDialog
         // Every model's cache entries are kept, not only the open folder's.
         PreviewCache.Prune(allModels, ThumbKey);
         ScanFolders();
+    }
+
+    /// <summary>
+    /// The row to show for an unchanged file: the old one while its numbers hold for the model's materials. Its picture
+    /// stays only in the open folder and only if it was drawn with the same materials.
+    /// </summary>
+    private ModelInfo KeepRow(ModelInfo old, ModelInfo fresh)
+    {
+        LoadedTexture picture = old.PreviewTexture;
+        string pictureFor = old.ThumbFor;
+        old.PreviewTexture = null;
+        old.ThumbFor = null;
+        // Work under way for the old list is dropped, so a missing picture is asked for again.
+        old.PreviewTried = false;
+        ModelInfo row = (old.StatsLoaded && !old.LoadFailed && old.StatsFor == StatsKey(old)) ? old : fresh;
+        if (picture != null && picture.TextureId != 0 && pictureFor == ThumbKey(row)
+            && string.Equals(ModelFiles.FolderOf(row.FileName), currentFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            row.PreviewTexture = picture;
+            row.ThumbFor = pictureFor;
+            row.PreviewTried = true;
+        }
+        else
+        {
+            picture?.Dispose();
+        }
+        return row;
+    }
+
+    /// <summary>Key of a model's numbers: the file and the materials it has now.</summary>
+    private string StatsKey(ModelInfo m)
+    {
+        sessionMaterialMappings.TryGetValue(m.FileName, out MaterialMapping mapping);
+        return PreviewCache.ModelKey(m) + "|" + MappingSig(mapping);
     }
 
     /// <summary>Mapping as the model is placed: its colour → block mapping with the material rules applied.</summary>
@@ -796,6 +845,7 @@ public partial class ModelBrowserDialog : GuiDialog
             }
             m.PreviewTexture?.Dispose();
             m.PreviewTexture = ModelPreview.Upload(capi, img);
+            m.ThumbFor = thumbKey;
         });
     }
 
@@ -847,6 +897,7 @@ public partial class ModelBrowserDialog : GuiDialog
             }
             m.PreviewTexture?.Dispose();
             m.PreviewTexture = ModelPreview.Upload(capi, img);
+            m.ThumbFor = thumbKey;
             // The row is drawn once: redraw it so the "click to show" hint under the picture goes away.
             needsRecompose = true;
         }, delegate
@@ -964,6 +1015,7 @@ public partial class ModelBrowserDialog : GuiDialog
             modelInfo.UsedPaletteIndices = ((value2.UsedPaletteIndices != null) ? new List<byte>(value2.UsedPaletteIndices) : new List<byte>());
             modelInfo.Palette = value2.Palette;
             modelInfo.StatsLoaded = true;
+            modelInfo.StatsFor = key;
             nextStatsIndex++;
             needsRecompose = true;
             return;
@@ -1008,6 +1060,7 @@ public partial class ModelBrowserDialog : GuiDialog
                 {
                     modelInfo.PreviewTexture?.Dispose();
                     modelInfo.PreviewTexture = ModelPreview.Upload(capi, res.Thumb);
+                    modelInfo.ThumbFor = thumbKey;
                     modelInfo.PreviewTried = true;
                 }
                 else
@@ -1069,6 +1122,7 @@ public partial class ModelBrowserDialog : GuiDialog
             };
         }
         modelInfo.StatsLoaded = true;
+        modelInfo.StatsFor = key;
         if (nextStatsIndex < models.Count && models[nextStatsIndex] == modelInfo) nextStatsIndex++;
         needsRecompose = true;
     }
@@ -2835,6 +2889,7 @@ public partial class ModelBrowserDialog : GuiDialog
                     importReleased = true;
                     importPreviewShape = null;
                     cachedImportStorage = null;
+                    KeepPicture(importGpu, ref importPreviewTexture);
                     importGpu?.Dispose();
                     importGpu = null;
                     importTexDirty = false;
@@ -2850,6 +2905,17 @@ public partial class ModelBrowserDialog : GuiDialog
             SetupDialog();
             ReleaseIfClosed();
         });
+    }
+
+    /// <summary>A saved model is unloaded, but its preview must not change: the last frame of the card view stays as the picture.</summary>
+    private static void KeepPicture(GpuModelView gpu, ref LoadedTexture picture)
+    {
+        LoadedTexture last = gpu?.TakePicture();
+        if (last != null)
+        {
+            picture?.Dispose();
+            picture = last;
+        }
     }
 
     /// <summary>If saving outlasted the grace period, the saved model can now be released too.</summary>
@@ -3684,6 +3750,7 @@ public partial class ModelBrowserDialog : GuiDialog
                     state.Storage = null;
                     state.Shape = null;
                     state.ShapeSignature = null;
+                    KeepPicture(state.Gpu, ref state.Texture);
                     state.Gpu?.Dispose();
                     state.Gpu = null;
                     needsRecompose = true;
@@ -4156,7 +4223,10 @@ public partial class ModelBrowserDialog : GuiDialog
                 OnMaterialRulesChanged?.Invoke();
             }
             needsRecompose = true;
-        }, mi.SizeX, mi.SizeY, mi.SizeZ)).TryOpen();
+        }, mi.SizeX, mi.SizeY, mi.SizeZ)
+        {
+            OnEdit = view => OpenEditor(storage, mi.FileName, null, mi.MaterialMapping, view)
+        }).TryOpen();
     }
 
     /// <summary>The "Creative blocks" switch (Colours window) as last seen here.</summary>
@@ -4189,6 +4259,8 @@ public partial class ModelBrowserDialog : GuiDialog
         base.OnRenderGUI(deltaTime);
         importGpu ??= new GpuModelView(capi);
         ActivePreview.Gpu ??= new GpuModelView(capi) { Yaw = ActivePreview.Yaw, Pitch = ActivePreview.Pitch };
+        importGpu.Expand ??= EditImport;
+        ActivePreview.Gpu.Expand ??= EditGenerated;
         if (GenRenderKey is string cutKey && cutKey != ActivePreview.CutKey)
         {
             // Another generator: its model is shown whole. Other parameters keep the slice.

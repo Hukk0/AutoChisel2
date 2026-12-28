@@ -104,6 +104,9 @@ public class ModSettings
     /// <summary>Previews of models with chosen blocks show the blocks' textures instead of their flat colours (button on the preview).</summary>
     public bool PreviewBlockTextures { get; set; } = false;
 
+    /// <summary>Order of the editor's palette: 0 = as in the model, 1 = by hue, 2 = by brightness.</summary>
+    public int EditorPaletteOrder { get; set; } = 0;
+
     /// <summary>Another online catalog of models: an https address, or a folder on this computer (null = the mod's own catalog).</summary>
     public string CatalogUrl { get; set; }
 

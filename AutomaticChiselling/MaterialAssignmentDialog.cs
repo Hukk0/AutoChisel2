@@ -140,6 +140,9 @@ public class MaterialAssignmentDialog : OneTimeDialog
 
     private GpuModelView gpuView;
 
+    /// <summary>The preview's button to the editor was pressed.</summary>
+    internal Action<GpuModelView> OnEdit;
+
     private double previewYaw = GpuModelView.DefaultYaw;
 
     private double previewPitch = GpuModelView.DefaultPitch;
@@ -1782,6 +1785,11 @@ public class MaterialAssignmentDialog : OneTimeDialog
     public override void OnRenderGUI(float deltaTime)
     {
         base.OnRenderGUI(deltaTime);
+        if (gpuView != null && gpuView.Expand == null && OnEdit != null)
+        {
+            GpuModelView shown = gpuView;
+            shown.Expand = () => OnEdit?.Invoke(shown);
+        }
         if (gpuView != null && gpuView.Render(previewBoxBounds))
         {
         }
@@ -1901,6 +1909,7 @@ public class MaterialAssignmentDialog : OneTimeDialog
         onUpdated = null;
         onLoadRequested = null;
         onRulesChanged = null;
+        OnEdit = null;
         MemoryRelease.Request(capi);
     }
 

@@ -23,7 +23,9 @@ public partial class ModelBrowserDialog
                 {
                     var thumb = card.Thumb;
                     card.Thumb = null;
+                    row.PreviewTexture?.Dispose();
                     row.PreviewTexture = ModelPreview.Upload(capi, thumb);
+                    row.ThumbFor = thumbKey;
                     row.PreviewTried = row.PreviewTexture != null;
                 }
             }

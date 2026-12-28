@@ -37,6 +37,9 @@ public partial class ModelBrowserDialog
         public List<ModelInfo> Inside;
 
         public readonly List<LoadedTexture> Thumbs = new List<LoadedTexture>();
+
+        /// <summary>The thumbnail keys the pictures were loaded from.</summary>
+        public string ThumbsFor;
     }
 
     /// <summary>Folder-picture models with no cached thumbnail yet, drawn one at a time while the list is idle.</summary>
@@ -96,9 +99,11 @@ public partial class ModelBrowserDialog
     /// <summary>Height of the folder rows together.</summary>
     private double FolderNavHeight => folders.Count * 140.0;
 
-    private void DisposeFolderThumbs()
+    private void DisposeFolderThumbs() => DisposeThumbs(folders);
+
+    private static void DisposeThumbs(List<FolderEntry> entries)
     {
-        foreach (FolderEntry f in folders)
+        foreach (FolderEntry f in entries)
         {
             foreach (LoadedTexture t in f.Thumbs)
             {
@@ -111,7 +116,8 @@ public partial class ModelBrowserDialog
     /// <summary>Lists the open folder's subfolders (after <see cref="allModels"/> is filled) and loads their pictures.</summary>
     private void ScanFolders()
     {
-        DisposeFolderThumbs();
+        // A folder's old pictures stay until its new ones are loaded.
+        List<FolderEntry> before = new List<FolderEntry>(folders);
         folders.Clear();
         folderThumbQueue.Clear();
         int gen = ++folderThumbGen;
@@ -177,7 +183,18 @@ public partial class ModelBrowserDialog
             {
                 entry.HasPictures = true;
                 entry.GridN = (FolderPictureCount(keys.Count) > 4) ? 3 : 2;
-                LoadFolderThumbs(entry, keys, gen);
+                FolderEntry old = before.Find(f => f.RelPath == rel && f.Thumbs.Count > 0);
+                if (old != null)
+                {
+                    entry.Thumbs.AddRange(old.Thumbs);
+                    entry.ThumbsFor = old.ThumbsFor;
+                    entry.GridN = old.GridN;
+                    old.Thumbs.Clear();
+                }
+                if (entry.ThumbsFor != string.Join("\n", keys.Take(FolderPictureCount(keys.Count))))
+                {
+                    LoadFolderThumbs(entry, keys, gen);
+                }
             }
             // Thumbnails still missing for a full picture are drawn in the background.
             int wanted = FolderPictureCount(inside.Count);
@@ -195,6 +212,7 @@ public partial class ModelBrowserDialog
                 }
             }
         }
+        DisposeThumbs(before);
     }
 
     /// <summary>Draws the next missing folder thumbnail when nothing else is loading (call every frame on the Models tab).</summary>
@@ -290,6 +308,7 @@ public partial class ModelBrowserDialog
             {
                 entry.Thumbs.Add(ModelPreview.Upload(capi, img));
             }
+            entry.ThumbsFor = string.Join("\n", take);
             int n = (imgs.Count > 4) ? 3 : 2;
             if (!entry.HasPictures || entry.GridN != n)
             {

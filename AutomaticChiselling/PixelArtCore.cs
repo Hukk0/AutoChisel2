@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using SkiaSharp;
 
@@ -218,14 +219,33 @@ public static class PixelArtCore
 		}
 	}
 
-	/// <summary>Closest target for every solid pixel (-1 for empty), optionally with Floyd–Steinberg error diffusion.</summary>
-	public static int[] Quantise(float[] rgb, bool[] solid, int w, int h, IList<Rgb> targets, bool dither)
+	/// <summary>
+	/// A picture of dots (Floyd–Steinberg error diffusion): every voxel takes the closest of a few colours and hands its
+	/// error on to the neighbours, so from a distance the dots mix into the picture's own colours.
+	/// targets[0] is the darkest and targets[1] the lightest: the picture's black…white is fitted between them, otherwise
+	/// everything lighter than the white block would become one flat spot. Empty voxels get -1.
+	/// A colour the blocks can't mix (bright yellow) is first replaced by the closest one they can: otherwise its error
+	/// never evens out and runs over the rest of the picture.
+	/// </summary>
+	/// <param name="grey">Only the brightness counts (black and white dots).</param>
+	public static void Dither(bool[] solid, Rgb[] colour, int w, int h, IList<Rgb> targets, bool grey, int[] pick)
 	{
-		int[] pick = new int[w * h];
-		Dictionary<int, int> cache = new Dictionary<int, int>();
-		float[] buf = dither ? (float[])rgb.Clone() : rgb;
+		int n = targets.Count;
+		float[] tr = new float[n], tg = new float[n], tb = new float[n];
+		for (int t = 0; t < n; t++)
+		{
+			tr[t] = grey ? Brightness(targets[t]) : targets[t].R;
+			tg[t] = grey ? tr[t] : targets[t].G;
+			tb[t] = grey ? tr[t] : targets[t].B;
+		}
+		float kr = (tr[1] - tr[0]) / 255f, kg = (tg[1] - tg[0]) / 255f, kb = (tb[1] - tb[0]) / 255f;
+		Dictionary<int, Vector3> mixable = new Dictionary<int, Vector3>();
+		// Errors for this row and the next one; a voxel's place is x + 1, so the edges need no checks.
+		float[] now = new float[(w + 2) * 3];
+		float[] next = new float[(w + 2) * 3];
 		for (int y = 0; y < h; y++)
 		{
+			ModelMemoryWatch.Check();
 			for (int x = 0; x < w; x++)
 			{
 				int i = y * w + x;
@@ -234,46 +254,102 @@ public static class PixelArtCore
 					pick[i] = -1;
 					continue;
 				}
-				int r = ClampByte(buf[i * 3]);
-				int g = ClampByte(buf[i * 3 + 1]);
-				int b = ClampByte(buf[i * 3 + 2]);
-				int key = (r << 16) | (g << 8) | b;
-				if (!cache.TryGetValue(key, out int t))
+				Rgb c = colour[i];
+				if (!mixable.TryGetValue(ColourKey(c), out Vector3 m))
 				{
-					t = Nearest(targets, null, r, g, b);
-					cache[key] = t;
+					float v = grey ? Brightness(c) : 0f;
+					m = new Vector3(tr[0] + (grey ? v : c.R) * kr, tg[0] + (grey ? v : c.G) * kg, tb[0] + (grey ? v : c.B) * kb);
+					if (!grey)
+					{
+						m = ClosestMix(targets, m);
+					}
+					mixable[ColourKey(c)] = m;
 				}
-				pick[i] = t;
-				if (!dither)
+				int o = (x + 1) * 3;
+				float r = m.X + now[o];
+				float g = m.Y + now[o + 1];
+				float b = m.Z + now[o + 2];
+				int best = 0;
+				float bestD = float.MaxValue;
+				for (int t = 0; t < n; t++)
 				{
-					continue;
+					// (the weights of Distance)
+					float dr = tr[t] - r, dg = tg[t] - g, db = tb[t] - b;
+					float d = dr * dr * 4f + dg * dg * 6f + db * db * 3f;
+					if (d < bestD)
+					{
+						bestD = d;
+						best = t;
+					}
 				}
-				float er = buf[i * 3] - targets[t].R;
-				float eg = buf[i * 3 + 1] - targets[t].G;
-				float eb = buf[i * 3 + 2] - targets[t].B;
-				Spread(buf, solid, w, h, x + 1, y, er, eg, eb, 7f / 16f);
-				Spread(buf, solid, w, h, x - 1, y + 1, er, eg, eb, 3f / 16f);
-				Spread(buf, solid, w, h, x, y + 1, er, eg, eb, 5f / 16f);
-				Spread(buf, solid, w, h, x + 1, y + 1, er, eg, eb, 1f / 16f);
+				pick[i] = best;
+				Spread(now, next, o, r - tr[best]);
+				Spread(now, next, o + 1, g - tg[best]);
+				Spread(now, next, o + 2, b - tb[best]);
 			}
+			(now, next) = (next, now);
+			Array.Clear(next);
 		}
-		return pick;
 	}
 
-	private static void Spread(float[] buf, bool[] solid, int w, int h, int x, int y, float er, float eg, float eb, float k)
+	/// <summary>
+	/// The colour closest to c (measured as <see cref="Distance"/> does) among all the mixtures of the targets: shares are
+	/// moved between two targets at a time, each time the best amount, until nothing changes.
+	/// </summary>
+	private static Vector3 ClosestMix(IList<Rgb> targets, Vector3 c)
 	{
-		if (x < 0 || x >= w || y >= h)
+		Vector3 weight = new Vector3(4f, 6f, 3f);
+		Span<Vector3> p = stackalloc Vector3[targets.Count];
+		Span<float> share = stackalloc float[targets.Count];
+		for (int t = 0; t < p.Length; t++)
 		{
-			return;
+			p[t] = new Vector3(targets[t].R, targets[t].G, targets[t].B);
+			share[t] = 1f / p.Length;
 		}
-		int i = y * w + x;
-		if (!solid[i])
+		Vector3 mix = default;
+		for (int t = 0; t < p.Length; t++)
 		{
-			return;
+			mix += p[t] * share[t];
 		}
-		buf[i * 3] += er * k;
-		buf[i * 3 + 1] += eg * k;
-		buf[i * 3 + 2] += eb * k;
+		for (int round = 0; round < 200; round++)
+		{
+			float moved = 0f;
+			for (int i = 0; i < p.Length; i++)
+			{
+				for (int j = i + 1; j < p.Length; j++)
+				{
+					Vector3 way = p[i] - p[j];
+					float length = Vector3.Dot(way * weight, way);
+					if (length <= 0f)
+					{
+						continue;
+					}
+					float k = Math.Clamp(Vector3.Dot(way * weight, c - mix) / length, -share[i], share[j]);
+					share[i] += k;
+					share[j] -= k;
+					mix += way * k;
+					moved = Math.Max(moved, Math.Abs(k));
+				}
+			}
+			if (moved < 0.0005f)
+			{
+				break;
+			}
+		}
+		return mix;
+	}
+
+	private static void Spread(float[] now, float[] next, int o, float error)
+	{
+		now[o + 3] += error * (7f / 16f);
+		next[o - 3] += error * (3f / 16f);
+		next[o] += error * (5f / 16f);
+		next[o + 3] += error * (1f / 16f);
+	}
+
+	private static float Brightness(Rgb c)
+	{
+		return c.R * 0.299f + c.G * 0.587f + c.B * 0.114f;
 	}
 
 	/// <summary>Chisel Wizard's colour distance: RGB weighted 4 / 6 / 3 (green matters most to the eye).</summary>

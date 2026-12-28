@@ -12,6 +12,12 @@ Mod page and downloads: https://mods.vintagestory.at/autochisel2
 | ![Import mesh](docs/images/en/import-max.png) | ![Pixel art](docs/images/en/pixel.png) |
 | ![Slice by height](docs/images/slice-y.png) | ![Slice by depth](docs/images/slice-z.png) |
 
+## Model editor
+
+The arrows in the upper right corner of a preview open the model in an editor over the whole screen, in the manner of MagicaVoxel: brushes, pulling sides out, shapes, lines, a stamp, selection, mirror and undo. It works on the whole model at once, whatever its size, and a slice lets you work inside buildings.
+
+![Model editor](docs/images/en/editor.png)
+
 ## Online catalog
 
 The globe button opens a catalog of models and generators shared by other players. Download them in the game, or share your own with the arrow icon; no account is needed. Models are published after an automatic check, generators after a review. The catalog lives in its own repository: [AutoChisel2-Catalog](https://github.com/Hukk0/AutoChisel2-Catalog).

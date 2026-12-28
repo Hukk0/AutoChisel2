@@ -187,6 +187,7 @@ void main()
 		GL.EnableVertexAttribArray(0);
 		GL.VertexAttribIPointer(0, 4, VertexAttribIntegerType.UnsignedShort, 4 * sizeof(ushort), IntPtr.Zero);
 		GL.VertexAttribDivisor(0, 1);
+		BindCubeCorners();
 		return (vao, vbo);
 	}
 

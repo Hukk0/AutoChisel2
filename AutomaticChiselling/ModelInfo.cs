@@ -19,6 +19,12 @@ public class ModelInfo
 
 	public bool StatsLoaded;
 
+	/// <summary>The stats key the numbers were taken under (file and materials).</summary>
+	public string StatsFor;
+
+	/// <summary>The thumbnail key <see cref="PreviewTexture"/> was drawn under.</summary>
+	public string ThumbFor;
+
 	public bool LoadFailed;
 
 	public long TotalVoxels;

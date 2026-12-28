@@ -19,6 +19,16 @@ public class PixelArtGenerator : IShapeGenerator
 	/// <summary>Dropdown value: no block palette, the picture keeps its own colours.</summary>
 	private const string ImageColoursKey = "@image";
 
+	/// <summary>Dropdown values: dots of black, white, red, green and blue / of black and white (<see cref="Dither"/>).</summary>
+	private const string RgbDotsKey = "@rgb";
+
+	private const string GreyDotsKey = "@bw";
+
+	/// <summary>The blocks of the dots, black and white first, and their colours (without the game: a model of these colours).</summary>
+	private static readonly string[] DotBlocks = new string[5] { "creativeblock-64", "creativeblock-79", "creativeblock-32", "creativeblock-41", "creativeblock-53" };
+
+	private static readonly Rgb[] DotColours = new Rgb[5] { new Rgb(0, 0, 0), new Rgb(214, 217, 217), new Rgb(178, 38, 38), new Rgb(80, 181, 38), new Rgb(35, 47, 181) };
+
 	private const string PreferredPaletteKey = "bettersurv";
 
 	/// <summary>Palette slots of a model: 1..254 (0 is empty, 255 is reserved).</summary>
@@ -51,7 +61,7 @@ public class PixelArtGenerator : IShapeGenerator
 
 	public string Name => Lang.T("Pixel art image");
 
-	public string Description => Lang.L("Drop a PNG / JPG / BMP / GIF / WebP into autochisel/images/ and pick it below. The picture is shrunk to the max size like Chisel Wizard does it, every voxel gets the closest block of the chosen palette (matched the way the main settings say; blocks are saved with the model) and the picture is centred in whole blocks. Transparent pixels become empty space.", "Положите PNG / JPG / BMP / GIF / WebP в autochisel/images/ и выберите её ниже. Картинка уменьшается до макс. размера как в Chisel Wizard, каждому вокселю подбирается ближайший блок выбранной палитры (способ подбора — в главных настройках; блоки сохраняются вместе с моделью), картинка центрируется в целых блоках. Прозрачные пиксели становятся пустотой.");
+	public string Description => Lang.L("Drop a PNG / JPG / BMP / GIF / WebP into autochisel/images/ and pick it below. The picture is shrunk to the max size like Chisel Wizard does it, every voxel gets the closest block of the chosen palette (matched the way the main settings say; blocks are saved with the model) and the picture is centred in whole blocks. Transparent pixels become empty space. The two palettes of dots (dithering) draw the picture with only 5 or 2 blocks: from a distance the dots mix into all the other colours, the bigger the picture the better.", "Положите PNG / JPG / BMP / GIF / WebP в autochisel/images/ и выберите её ниже. Картинка уменьшается до макс. размера как в Chisel Wizard, каждому вокселю подбирается ближайший блок выбранной палитры (способ подбора — в главных настройках; блоки сохраняются вместе с моделью), картинка центрируется в целых блоках. Прозрачные пиксели становятся пустотой. Две палитры «точками» (дизеринг) рисуют картинку всего 5 или 2 блоками: издалека точки смешиваются во все остальные цвета, и чем больше картинка, тем лучше.");
 
 	public string AssetFolderName => "images";
 
@@ -83,6 +93,10 @@ public class PixelArtGenerator : IShapeGenerator
 				palKeys.Add(p.key);
 				palNames.Add(MaterialPalettes.DisplayName(p));
 			}
+			palKeys.Add(RgbDotsKey);
+			palNames.Add(Lang.L("RGB dots (dithering)", "RGB точками (дизеринг)"));
+			palKeys.Add(GreyDotsKey);
+			palNames.Add(Lang.L("Black & white dots (dithering)", "Ч/Б точками (дизеринг)"));
 			palKeys.Add(ImageColoursKey);
 			palNames.Add(Lang.L("Image colours (no blocks)", "Цвета картинки (без блоков)"));
 			string palDefault = palKeys.Contains(PreferredPaletteKey) ? PreferredPaletteKey : (MaterialPalettes.Current()?.key ?? palKeys[0]);
@@ -161,13 +175,21 @@ public class PixelArtGenerator : IShapeGenerator
 		{
 			return;
 		}
-		MaterialPaletteData palette = MaterialPalettes.Find(key);
-		if (palette == null)
+		BlockMatcher matcher;
+		if (IsDots(key))
 		{
-			return;
+			matcher = BlockMatcher.Create(capi, FindDotBlocks(capi, key == GreyDotsKey));
 		}
-		// The same blocks and match as the other tools ("All blocks" keeps its curated order preference).
-		BlockMatcher matcher = BlockMatcher.Create(capi, MaterialPalettes.Blocks(capi, palette), palette.key == MaterialPalettes.AllBlocksKey);
+		else
+		{
+			MaterialPaletteData palette = MaterialPalettes.Find(key);
+			if (palette == null)
+			{
+				return;
+			}
+			// The same blocks and match as the other tools ("All blocks" keeps its curated order preference).
+			matcher = BlockMatcher.Create(capi, MaterialPalettes.Blocks(capi, palette), palette.key == MaterialPalettes.AllBlocksKey);
+		}
 		int n = matcher.Count;
 		Prepared result = new Prepared
 		{
@@ -188,6 +210,38 @@ public class PixelArtGenerator : IShapeGenerator
 		{
 			prepared[key] = result;
 		}
+	}
+
+	private static bool IsDots(string key)
+	{
+		return key == RgbDotsKey || key == GreyDotsKey;
+	}
+
+	/// <summary>
+	/// The blocks of the dots, black and white first. Where creative blocks may not be used, the closest of the
+	/// survival blocks (black and white: those of the "Black & White (Survival)" palette).
+	/// </summary>
+	private static List<Vintagestory.API.Common.Block> FindDotBlocks(ICoreClientAPI capi, bool grey)
+	{
+		List<Vintagestory.API.Common.Block> found = new List<Vintagestory.API.Common.Block>();
+		bool creative = MaterialPalettes.CreativeBlocksAllowed(capi);
+		BlockMatcher others = null;
+		for (int i = 0; i < (grey ? 2 : DotBlocks.Length); i++)
+		{
+			string code = creative ? DotBlocks[i] : ((i == 0) ? "rock-basalt" : ((i == 1) ? "sand-chalk" : null));
+			Vintagestory.API.Common.Block block = (code == null) ? null : capi.World.GetBlock(new Vintagestory.API.Common.AssetLocation("game", code));
+			if (block == null || block.Id == 0)
+			{
+				others ??= BlockMatcher.Create(capi, MaterialPalettes.Blocks(capi, new MaterialPaletteData { key = MaterialPalettes.AllBlocksKey }));
+				int best = others.Best(DotColours[i].R, DotColours[i].G, DotColours[i].B);
+				block = (best < 0) ? null : others.Blocks[best];
+			}
+			if (block != null && !found.Contains(block))
+			{
+				found.Add(block);
+			}
+		}
+		return found;
 	}
 
 	/// <summary>
@@ -244,7 +298,7 @@ public class PixelArtGenerator : IShapeGenerator
 			{
 				prepared.TryGetValue(paletteKey, out pal);
 			}
-			if (pal != null && pal.Matcher.Count == 0)
+			if (pal != null && pal.Matcher.Count < (IsDots(paletteKey) ? 2 : 1))
 			{
 				pal = null;
 			}
@@ -254,7 +308,15 @@ public class PixelArtGenerator : IShapeGenerator
 		int limit = Math.Min(maxColors, (backing > 0) ? (MaxSlots - 1) : MaxSlots);
 		int[] pick = new int[solid.Length];
 		Rgb[] targets;
-		if (pal != null)
+		if (IsDots(paletteKey))
+		{
+			// (a handful of blocks: "Palette colors" has nothing to cut here)
+			limit = maxColors = MaxSlots;
+			bool grey = paletteKey == GreyDotsKey;
+			targets = (pal != null) ? pal.Shown.Select(s => new Rgb(s[0], s[1], s[2])).ToArray() : DotColours.Take(grey ? 2 : DotColours.Length).ToArray();
+			Dither(solid, colour, padW, padH, targets, grey, pick);
+		}
+		else if (pal != null)
 		{
 			// Each voxel takes the best-fitting block; one cache entry per distinct colour.
 			targets = pal.Shown.Select(s => new Rgb(s[0], s[1], s[2])).ToArray();
@@ -298,7 +360,7 @@ public class PixelArtGenerator : IShapeGenerator
 		{
 			return GeneratedShape.Empty(1, 1, 1);
 		}
-		int backingTarget = (backing <= 0) ? -1 : ((pal != null) ? pal.Matcher.Best(90, 90, 90) : WizzBestFit(targets, new Rgb(90, 90, 90)));
+		int backingTarget = (backing <= 0) ? -1 : IsDots(paletteKey) ? 0 : ((pal != null) ? pal.Matcher.Best(90, 90, 90) : WizzBestFit(targets, new Rgb(90, 90, 90)));
 		int[] counts = new int[targets.Length];
 		for (int i = 0; i < pick.Length; i++)
 		{
