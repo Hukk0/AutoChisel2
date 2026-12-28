@@ -31,10 +31,10 @@ nav.side .new{white-space:nowrap}
 html[lang=en] .lang [data-l=en],html[lang=ru] .lang [data-l=ru]{background:var(--card2);color:var(--ink)}
 .btn{display:inline-block;padding:11px 20px;border-radius:10px;background:var(--card2);color:var(--ink);font-weight:600;text-decoration:none;white-space:nowrap}
 .btn:hover{background:#474952}
-.btn.main{background:var(--act);color:var(--act-ink)}
-.btn.main:hover{background:#ffa552}
-.btn.holo{background:var(--holo);color:var(--act-ink)}
-.btn.holo:hover{filter:brightness(1.12)}
+.btn.main{background:#d9701a;color:#fff}
+.btn.main:hover{background:#c26113}
+.btn.holo{background:linear-gradient(90deg,#1593b5,#3f6fe0 38%,#7d4fe0 70%,#c9469f);color:#fff}
+.btn.holo:hover{filter:brightness(.88)}
 header .btn{padding:8px 16px;font-size:15px}
 .burger{display:none;border:0;background:none;color:var(--ink);padding:8px;cursor:pointer}
 .burger svg{display:block}
