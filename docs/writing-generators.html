@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>(()=>{let l=new URLSearchParams(location.search).get('lang');try{l=l||localStorage.getItem('lang')}catch{}l=l||(/^(ru|uk|be|kk)/.test(navigator.language)?'ru':'en');document.documentElement.lang=l==='ru'?'ru':'en'})()</script>
+<title>Writing generators · Auto Chisel 2</title><meta name="description" content="Auto Chisel 2 for Vintage Story: pick a model and the mod chisels it out of real blocks for you.">
+<link rel="icon" href="logo.png"><meta property="og:image" content="https://hukk0.github.io/AutoChisel2/logo.png"><meta property="og:title" content="Writing generators · Auto Chisel 2">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body data-en="Writing generators · Auto Chisel 2" data-ru="Как писать генераторы · Auto Chisel 2">
+<header><button class="burger" aria-label="Menu" aria-expanded="false"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+<a class="brand" href="index.html"><img src="logo.png" width="40" height="40" alt=""><span>Auto Chisel 2</span></a><a class="ver" href="changelog.html">1.4.0</a>
+<div class="search" role="search"><input type="search" autocomplete="off"><kbd>Ctrl K</kbd><div class="hits"></div></div>
+<div class="lang"><button type="button" data-l="en">EN</button><button type="button" data-l="ru">RU</button></div>
+<a class="btn main" href="https://mods.vintagestory.at/autochisel2" target="_blank" rel="noopener"><span class="en" lang="en">Download</span><span class="ru" lang="ru">Скачать</span></a></header>
+<div class="frame"><nav class="side" aria-label="Guide"><h2><span class="en" lang="en">Start</span><span class="ru" lang="ru">Начало</span></h2><a href="index.html"><span class="en" lang="en">Home</span><span class="ru" lang="ru">Главная</span></a><a href="start.html"><span class="en" lang="en">Getting started</span><span class="ru" lang="ru">Первые шаги</span></a>
+<h2><span class="en" lang="en">Models</span><span class="ru" lang="ru">Модели</span></h2><a href="models.html"><span class="en" lang="en">Model browser</span><span class="ru" lang="ru">Браузер моделей</span></a><a href="editor.html"><span class="en" lang="en">Model editor</span><span class="ru" lang="ru">Редактор моделей</span><span class="new"><span class="en" lang="en">new</span><span class="ru" lang="ru">новое</span></span></a><a href="materials.html"><span class="en" lang="en">Materials</span><span class="ru" lang="ru">Материалы</span></a><a href="generators.html"><span class="en" lang="en">Generators</span><span class="ru" lang="ru">Генераторы</span></a><a href="import.html"><span class="en" lang="en">3D model import</span><span class="ru" lang="ru">Импорт 3D-моделей</span></a><a href="pixel-art.html"><span class="en" lang="en">Pixel art</span><span class="ru" lang="ru">Пиксель-арт</span></a>
+<h2><span class="en" lang="en">In the world</span><span class="ru" lang="ru">В мире</span></h2><a href="world.html"><span class="en" lang="en">Hologram and keys</span><span class="ru" lang="ru">Голограмма и клавиши</span></a><a href="builder.html"><span class="en" lang="en">Builder</span><span class="ru" lang="ru">Стройка</span></a><a href="copy.html"><span class="en" lang="en">Copy from the world</span><span class="ru" lang="ru">Копирование из мира</span></a><a href="converter.html"><span class="en" lang="en">Converter</span><span class="ru" lang="ru">Конвертер</span></a>
+<h2><span class="en" lang="en">More</span><span class="ru" lang="ru">Ещё</span></h2><a href="catalog.html"><span class="en" lang="en">Online catalog</span><span class="ru" lang="ru">Онлайн-каталог</span></a><a href="big-models.html"><span class="en" lang="en">Big models and memory</span><span class="ru" lang="ru">Большие модели и память</span></a><a href="settings.html"><span class="en" lang="en">Settings</span><span class="ru" lang="ru">Настройки</span></a><a href="faq.html"><span class="en" lang="en">Questions</span><span class="ru" lang="ru">Вопросы</span></a><a href="changelog.html"><span class="en" lang="en">What's new</span><span class="ru" lang="ru">Что нового</span></a>
+<h2><span class="en" lang="en">For authors</span><span class="ru" lang="ru">Авторам</span></h2><a href="writing-generators.html" class="here" aria-current="page"><span class="en" lang="en">Writing generators</span><span class="ru" lang="ru">Как писать генераторы</span></a><a class="sub" href="#where-the-files-are">Where the files are</a><a class="sub" href="#let-an-ai-write-it">Let an AI write it</a><a class="sub" href="#the-interface">The interface</a><a class="sub" href="#coordinates-and-scale">Coordinates and scale</a><a class="sub" href="#parameters">Parameters</a><a class="sub" href="#the-result-generatedshape">The result: GeneratedShape</a><a class="sub" href="#big-models">Big models</a><a class="sub" href="#size-limits">Size limits</a><a class="sub" href="#player-files">Player files</a><a class="sub" href="#sharing-in-the-catalog">Sharing in the catalog</a><a class="sub" href="#english-and-russian">English and Russian</a><a class="sub" href="#errors">Errors</a><a class="sub" href="#examples">Examples</a><a href="chisel-format.html"><span class="en" lang="en">The .chisel format</span><span class="ru" lang="ru">Формат .chisel</span></a></nav>
+<main><h1><span class="en" lang="en">Writing generators</span><span class="ru" lang="ru">Как писать генераторы</span></h1>
+<p class="lead ru">Эта страница пока только на английском.</p><article class="md" lang="en"><h1>Writing generators</h1>
+<p>A generator is a C# file that builds a model from a few settings: a house from its number of floors, a fence from its length, text from a line you type. The <strong>Generators</strong> tab lists every generator, shows its settings as sliders, switches and lists, draws a live 3D preview and saves the result as a <code>.chisel</code> model you can chisel.</p>
+<p>The mod ships with about thirty generators (houses, furniture, stairs, lamps, a fountain, a bonsai, text, QR codes and simple shapes). You can change them or add your own. You don&#39;t have to write code yourself: see <a href="#let-an-ai-write-it">Let an AI write it</a>.</p>
+<p><img src="images/en/gen-japanese-house.png" alt="Generators tab"></p>
+<h2 id="where-the-files-are">Where the files are</h2>
+<p><code>%APPDATA%\VintagestoryData\autochisel\scripts\</code> (on Linux and macOS: <code>VintagestoryData/autochisel/scripts/</code> in the game&#39;s data folder). The 📁 button in the browser opens it.</p>
+<ul>
+<li>Every <code>.cs</code> file in this folder is compiled when the browser opens (Shift+Z). No game restart is needed: close the browser and open it again.</li>
+<li>All files are compiled together into one assembly, so a library can be split over several files. If that fails, the mod compiles each file alone, so one broken file doesn&#39;t hide the rest.</li>
+<li>A file that does not compile is missing from the list. The errors are in <code>client-main.log</code>, lines with <code>[AutoChisel]</code>.</li>
+<li>The bundled generators are installed into this folder and updated with new mod versions, unless you edited the file. To keep your own variant, save it under another file name and class name. A bundled generator you delete is not reinstalled.</li>
+<li>A <code>README.txt</code> in the folder repeats this page in short form; it is meant to be attached to an AI chat.</li>
+</ul>
+<h2 id="let-an-ai-write-it">Let an AI write it</h2>
+<ol>
+<li>In the Generators tab pick <strong>Your own generator</strong> (the first entry).</li>
+<li>Click <strong>Open scripts folder</strong> and attach <code>README.txt</code> to a chat with Claude, ChatGPT or Gemini.</li>
+<li>Click <strong>Copy AI prompt</strong>, paste it into the chat and describe the shape you want.</li>
+<li>Save the <code>.cs</code> file the AI returns into the scripts folder and open the browser again.</li>
+</ol>
+<p>For a house or another building the prompt asks the AI to request one of the bundled building generators first (<code>StalinkaGenerator.cs</code>, <code>KhrushchevkaPanelGenerator.cs</code>, <code>JapaneseHouse.cs</code>) and use it as a model of structure and detail.</p>
+<h2 id="the-interface">The interface</h2>
+<pre><code class="language-csharp">using System.Collections.Generic;
+using AutomaticChiselling;
+
+public interface IShapeGenerator
+{
+    string Name { get; }                  // required: stable id in English, saved with chisel progress
+    string Description { get; }           // required
+    ShapeParameter[] Parameters { get; }  // required
+    GeneratedShape Generate(Dictionary&lt;string, object&gt; parameters);  // required
+
+    string DisplayName =&gt; Name;           // optional: the title shown, may be translated
+    string AssetFolderName =&gt; null;       // optional: a folder of the player&#39;s files, see below
+    void PrepareOnMainThread(ICoreClientAPI capi, Dictionary&lt;string, object&gt; parameters) { }  // optional
+}
+</code></pre>
+<ul>
+<li><code>Generate()</code> runs on a background thread: never touch the game from it. <code>PrepareOnMainThread</code> runs on the game&#39;s thread just before and is the only place that may read the game (for example to resolve an item picked with <code>ItemPicker</code>); it needs <code>using Vintagestory.API.Client;</code>.</li>
+<li>A script can use the mod&#39;s types (<code>AutomaticChiselling</code>) and the .NET libraries. Use only members described here or seen in a bundled script.</li>
+<li>Put every helper class and enum <strong>inside</strong> your generator class: all scripts are compiled together, and two files with a type of the same name do not compile.</li>
+</ul>
+<h2 id="coordinates-and-scale">Coordinates and scale</h2>
+<ul>
+<li><strong>X</strong> east–west (width), <strong>Y</strong> up (height), <strong>Z</strong> north–south (depth). Voxels are indexed <code>Voxels[x, y, z]</code>.</li>
+<li>1 block = 16 voxels. A player is a bit under 2 blocks tall: make doorways at least 1 block wide and 2 high, rooms 2.5 blocks or more in height.</li>
+<li>Rooms are kept exactly as you draw them: draw walls, floors and the roof, leave the inside empty.</li>
+</ul>
+<h2 id="parameters">Parameters</h2>
+<pre><code class="language-csharp">new ShapeParameter { Id = &quot;floors&quot;, Label = &quot;Floors&quot;, Default = 2, Min = 1, Max = 9 }
+</code></pre>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Shown as</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Slider</code> (default)</td>
+<td><code>[- value +]</code></td>
+<td><code>Default</code> (int), <code>Min</code>, <code>Max</code> (without <code>Max</code>: up to 16384 = 1024 blocks)</td>
+</tr>
+<tr>
+<td><code>Checkbox</code></td>
+<td><code>ON</code> / <code>OFF</code></td>
+<td><code>Default</code> (bool)</td>
+</tr>
+<tr>
+<td><code>TextInput</code></td>
+<td>a text box</td>
+<td><code>Default</code> (string), <code>MaxLength</code>, <code>Placeholder</code></td>
+</tr>
+<tr>
+<td><code>Dropdown</code></td>
+<td>a list</td>
+<td><code>Default</code>, <code>DropdownValues</code>, optional <code>DropdownLabels</code></td>
+</tr>
+<tr>
+<td><code>ItemPicker</code></td>
+<td>a search box with item icons</td>
+<td>value <code>&quot;block:domain:path&quot;</code> or <code>&quot;item:domain:path&quot;</code></td>
+</tr>
+</tbody></table></div>
+<p>A <strong>fractional number</strong> is a <code>TextInput</code> with <code>Step</code> above 0: the box gets <code>-</code> and <code>+</code> buttons. Further fields: <code>NumMin</code>, <code>NumMax</code>, <code>StepGrows</code> (bigger steps for bigger values). The value is still a string and may be typed as <code>1,5</code> or <code>1.5</code>:</p>
+<pre><code class="language-csharp">new ShapeParameter { Id = &quot;scale&quot;, Label = &quot;Scale&quot;, Default = &quot;1&quot;,
+    Type = ParameterType.TextInput, MaxLength = 6, Step = 0.5, NumMin = 0.5, NumMax = 20 }
+
+double k;
+if (!double.TryParse(p.GetString(&quot;scale&quot;, &quot;1&quot;).Replace(&#39;,&#39;, &#39;.&#39;),
+        System.Globalization.NumberStyles.Float,
+        System.Globalization.CultureInfo.InvariantCulture, out k)) k = 1;
+k = System.Math.Max(0.5, System.Math.Min(20, k));
+</code></pre>
+<p>An <code>ItemPicker</code> value may end with <code>|{attributes json}</code> for creative stacks with attributes, or be the typed text when nothing matched. In <code>PrepareOnMainThread</code> use <code>CollectiblePickerPopup.ResolveStack(capi.World, value)</code> for the <code>ItemStack</code>, or <code>CollectiblePickerPopup.Resolve(...)</code> for just the block or item.</p>
+<p>Read the values in <code>Generate()</code> with the helpers:</p>
+<pre><code class="language-csharp">int    i = p.GetInt(&quot;id&quot;, fallback);
+bool   b = p.GetBool(&quot;id&quot;, fallback);
+string s = p.GetString(&quot;id&quot;, fallback);
+</code></pre>
+<h2 id="the-result-generatedshape">The result: GeneratedShape</h2>
+<ul>
+<li><code>Voxels[x, y, z]</code>: <code>0</code> is empty, <code>1</code>–<code>255</code> is a palette index.</li>
+<li><code>Palette[i]</code>: <code>byte[4]</code> = <code>{ R, G, B, A }</code>.</li>
+</ul>
+<p>Shortcuts:</p>
+<pre><code class="language-csharp">GeneratedShape.Mono(bool[,,])           // one colour, light grey
+GeneratedShape.Mono(bool[,,], r, g, b)  // one colour of your choice
+GeneratedShape.Empty(sx, sy, sz)        // a blank canvas to paint
+</code></pre>
+<p>A model painted with several palette indices is multi-coloured: the browser shows its palette and the player assigns a block to every colour in the Colours window.</p>
+<p>Optional fields:</p>
+<ul>
+<li><code>Materials</code>, <code>Dictionary&lt;byte, string&gt;</code>: a block for a palette index, so the player doesn&#39;t have to assign it. Set it only when the blocks are known; use the full code:<pre><code class="language-csharp">shape.Materials = new Dictionary&lt;byte, string&gt; { { 1, &quot;game:rock-granite&quot; } };
+</code></pre>
+</li>
+<li><code>BlockAligned = true</code> keeps the model on the 16-voxel grid you drew it on. Otherwise empty margins are cut off. Use it when parts must line up with whole blocks of the world.</li>
+</ul>
+<h2 id="big-models">Big models</h2>
+<p>The <code>.chisel</code> format has no size limit (see <a href="chisel-format.html">chisel-format.md</a>); the player&#39;s voxel setting and the memory do. You don&#39;t need one giant array:</p>
+<pre><code class="language-csharp">var shape = GeneratedShape.Sparse();              // no fixed canvas
+shape.Palette[1] = new byte[] { 200, 200, 200, 255 };
+shape.Set(x, y, z, 1);                            // any coordinate, negative too
+shape.FillBox(0, 0, 0, 600, 4, 600, 1);           // min inclusive, max exclusive
+shape.AddPart(new byte[256, 256, 256], 512, 0, 0);  // a dense piece at an offset
+</code></pre>
+<p>For really big solid shapes say which stretches of every row are solid. This runs on all cores, and the inside of the model takes no memory:</p>
+<pre><code class="language-csharp">shape.FillRows(x0, y0, x1, y1, (x, y, row) =&gt;     // max exclusive
+{
+    row.Add(0, 5000, 1);                          // z from 0 to 4999, colour 1
+    row.Add(100, 200, 0);                         // colour 0 cuts a hole
+});
+</code></pre>
+<p>The function is called from several threads at once and in any order: it may only read shared data, never change it.</p>
+<p>These combine with the <code>Voxels</code> canvas. Later layers win: <code>Voxels</code>, then parts in the order added, then <code>Set()</code> / <code>FillBox()</code>.</p>
+<h2 id="size-limits">Size limits</h2>
+<p>The player&#39;s <strong>Max voxels</strong> setting (300,000 solid voxels unless changed) limits every generated model. The mod checks the result, but only after the shape is built. Check earlier, before the heavy work:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Call</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GeneratorTools.CheckVoxelBudget(count)</code></td>
+<td>stops with a readable message when <code>count</code> (solid voxels, an estimate is fine) is over the limit</td>
+</tr>
+<tr>
+<td><code>GeneratorTools.CountRows(x0, y0, x1, y1, rows)</code></td>
+<td>counts the voxels <code>FillRows</code> would fill with the same arguments, without building them</td>
+</tr>
+<tr>
+<td><code>GeneratorTools.CheckMemory(cells)</code></td>
+<td>stops when a model of about this many non-empty 16³ cells does not fit into free memory; call it when sizes of hundreds of blocks are possible</td>
+</tr>
+</tbody></table></div>
+<p>Choose defaults that stay under 300,000 voxels when the shape allows it.</p>
+<h2 id="player-files">Player files</h2>
+<p>A generator that reads the player&#39;s own files (pictures, configs) names a folder under <code>autochisel/</code> with <code>AssetFolderName</code>. The folder is created when the generator loads.</p>
+<pre><code class="language-csharp">string folder = GeneratorAssets.FolderPath(&quot;images&quot;);          // absolute path
+string[] pngs = GeneratorAssets.ListFiles(&quot;images&quot;, &quot;*.png&quot;);  // the files in it
+</code></pre>
+<h2 id="sharing-in-the-catalog">Sharing in the catalog</h2>
+<p>A generator of your own has a share icon (an arrow pointing up) at the end of the row with the floppy disk. It sends the script to the mod&#39;s online catalog together with the model shown in the preview, which becomes the picture. The generator appears there once it is approved. Everyone can then download it and read its code.</p>
+<p>The catalog takes a script that:</p>
+<ul>
+<li>is one <code>.cs</code> file, at most 256 KB, saved as UTF-8, and compiles without your other scripts;</li>
+<li>only calculates: numbers, collections, LINQ, text, <code>Parallel</code> and the members described on this page.</li>
+</ul>
+<p>Files (<code>System.IO</code>, player files), the network, the game&#39;s API (<code>PrepareOnMainThread</code>), reflection and <code>unsafe</code> code are not allowed. The mod checks the compiled script before it is sent, and again on every computer that loads it.</p>
+<p>Downloaded generators are kept in <code>scripts/Catalog/</code>. The bin icon in the same row deletes one (press it twice).</p>
+<h2 id="english-and-russian">English and Russian</h2>
+<p><code>Lang.L(english, russian)</code> returns the text for the language chosen in the mod settings. Use it for <code>DisplayName</code>, <code>Description</code>, <code>Label</code> and <code>Placeholder</code>. Keep <code>Name</code> and parameter <code>Id</code>s in English: they identify the generator in saved progress.</p>
+<pre><code class="language-csharp">public string Name =&gt; &quot;Tower&quot;;                            // stable id
+public string DisplayName =&gt; Lang.L(&quot;Tower&quot;, &quot;Башня&quot;);    // shown in the UI
+Label = Lang.L(&quot;Height&quot;, &quot;Высота&quot;)
+</code></pre>
+<p>Keep <code>DropdownValues</code> in English (<code>Generate()</code> compares them) and put the shown text in <code>DropdownLabels</code>:</p>
+<pre><code class="language-csharp">DropdownValues = new[] { &quot;Round&quot;, &quot;Square&quot; },
+DropdownLabels = Lang.L(new[] { &quot;Round&quot;, &quot;Square&quot; }, new[] { &quot;Круглая&quot;, &quot;Квадратная&quot; })
+</code></pre>
+<h2 id="errors">Errors</h2>
+<p>If <code>Generate()</code> throws, the exception&#39;s text is shown in the generator window in place of the preview. For settings that can&#39;t work together, throw with a message that says what to change:</p>
+<pre><code class="language-csharp">throw new System.InvalidOperationException(Lang.L(&quot;Make the roof lower&quot;, &quot;Сделайте крышу ниже&quot;));
+</code></pre>
+<h2 id="examples">Examples</h2>
+<h3>A cube</h3>
+<pre><code class="language-csharp">using System.Collections.Generic;
+using AutomaticChiselling;
+
+public class MyCube : IShapeGenerator
+{
+    public string Name =&gt; &quot;My Cube&quot;;
+    public string Description =&gt; &quot;A solid cube&quot;;
+    public ShapeParameter[] Parameters =&gt; new[] {
+        new ShapeParameter { Id = &quot;size&quot;, Label = &quot;Size&quot;, Default = 16, Min = 4, Max = 128 }
+    };
+
+    public GeneratedShape Generate(Dictionary&lt;string, object&gt; p)
+    {
+        int s = p.GetInt(&quot;size&quot;, 16);
+        var v = new bool[s, s, s];
+        for (int x = 0; x &lt; s; x++)
+            for (int y = 0; y &lt; s; y++)
+                for (int z = 0; z &lt; s; z++)
+                    v[x, y, z] = true;
+        return GeneratedShape.Mono(v);
+    }
+}
+</code></pre>
+<h3>A hollow box with a style</h3>
+<pre><code class="language-csharp">using System.Collections.Generic;
+using AutomaticChiselling;
+
+public class MyBox : IShapeGenerator
+{
+    public string Name =&gt; &quot;My Box&quot;;
+    public string Description =&gt; &quot;Box with optional hollow and style&quot;;
+    public ShapeParameter[] Parameters =&gt; new[] {
+        new ShapeParameter { Id = &quot;size&quot;,   Label = &quot;Size&quot;,   Default = 24, Min = 4, Max = 96 },
+        new ShapeParameter { Id = &quot;hollow&quot;, Label = &quot;Hollow&quot;, Default = true, Type = ParameterType.Checkbox },
+        new ShapeParameter { Id = &quot;style&quot;,  Label = &quot;Style&quot;,  Default = &quot;rounded&quot;, Type = ParameterType.Dropdown,
+                             DropdownValues = new[] { &quot;sharp&quot;, &quot;rounded&quot; } }
+    };
+
+    public GeneratedShape Generate(Dictionary&lt;string, object&gt; p)
+    {
+        int s = p.GetInt(&quot;size&quot;, 24);
+        bool hollow = p.GetBool(&quot;hollow&quot;, true);
+        string style = p.GetString(&quot;style&quot;, &quot;rounded&quot;);
+        var v = new bool[s, s, s];
+        for (int x = 0; x &lt; s; x++)
+            for (int y = 0; y &lt; s; y++)
+                for (int z = 0; z &lt; s; z++)
+                {
+                    bool solid = true;
+                    if (hollow &amp;&amp; x &gt; 0 &amp;&amp; x &lt; s - 1 &amp;&amp; y &gt; 0 &amp;&amp; y &lt; s - 1 &amp;&amp; z &gt; 0 &amp;&amp; z &lt; s - 1) solid = false;
+                    if (style == &quot;rounded&quot; &amp;&amp; (x + y + z == 0 || (x == s - 1 &amp;&amp; y == s - 1 &amp;&amp; z == s - 1))) solid = false;
+                    v[x, y, z] = solid;
+                }
+        return GeneratedShape.Mono(v);
+    }
+}
+</code></pre>
+<h3>Several colours</h3>
+<pre><code class="language-csharp">using System.Collections.Generic;
+using AutomaticChiselling;
+
+public class Flag : IShapeGenerator
+{
+    public string Name =&gt; &quot;Flag&quot;;
+    public string DisplayName =&gt; Lang.L(&quot;Flag&quot;, &quot;Флаг&quot;);
+    public string Description =&gt; Lang.L(&quot;Three-colour stripes&quot;, &quot;Три цветные полосы&quot;);
+    public ShapeParameter[] Parameters =&gt; new[] {
+        new ShapeParameter { Id = &quot;w&quot;, Label = Lang.L(&quot;Width&quot;, &quot;Ширина&quot;),  Default = 30, Min = 3, Max = 150 },
+        new ShapeParameter { Id = &quot;h&quot;, Label = Lang.L(&quot;Height&quot;, &quot;Высота&quot;), Default = 20, Min = 3, Max = 100 }
+    };
+
+    public GeneratedShape Generate(Dictionary&lt;string, object&gt; p)
+    {
+        int w = p.GetInt(&quot;w&quot;, 30), h = p.GetInt(&quot;h&quot;, 20), d = 2;
+        var shape = GeneratedShape.Empty(w, h, d);
+        shape.Palette[1] = new byte[] { 255,  50,  50, 255 }; // red
+        shape.Palette[2] = new byte[] { 255, 255, 255, 255 }; // white
+        shape.Palette[3] = new byte[] {  50,  80, 255, 255 }; // blue
+        int stripe = h / 3;
+        for (int x = 0; x &lt; w; x++)
+            for (int y = 0; y &lt; h; y++)
+                for (int z = 0; z &lt; d; z++)
+                    shape.Voxels[x, y, z] = (y &lt; stripe) ? (byte)1 : (y &lt; 2 * stripe) ? (byte)2 : (byte)3;
+        return shape;
+    }
+}
+</code></pre>
+<p>More complete examples are the bundled generators in <a href="https://github.com/Hukk0/AutoChisel2/tree/main/DefaultScripts"><code>DefaultScripts/</code></a>.</p>
+<p>The code examples on this page may be used freely in your own generators. Your own generator scripts are yours.</p>
+</article>
+<div class="pn"><a href="changelog.html"><small><span class="en" lang="en">Back</span><span class="ru" lang="ru">Назад</span></small><span class="en" lang="en">What's new</span><span class="ru" lang="ru">Что нового</span></a><a class="n" href="chisel-format.html"><small><span class="en" lang="en">Next</span><span class="ru" lang="ru">Дальше</span></small><span class="en" lang="en">The .chisel format</span><span class="ru" lang="ru">Формат .chisel</span></a></div></main></div>
+<script src="app.js"></script></body></html>

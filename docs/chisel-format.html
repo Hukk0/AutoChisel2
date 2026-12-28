@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>(()=>{let l=new URLSearchParams(location.search).get('lang');try{l=l||localStorage.getItem('lang')}catch{}l=l||(/^(ru|uk|be|kk)/.test(navigator.language)?'ru':'en');document.documentElement.lang=l==='ru'?'ru':'en'})()</script>
+<title>The .chisel format · Auto Chisel 2</title><meta name="description" content="Auto Chisel 2 for Vintage Story: pick a model and the mod chisels it out of real blocks for you.">
+<link rel="icon" href="logo.png"><meta property="og:image" content="https://hukk0.github.io/AutoChisel2/logo.png"><meta property="og:title" content="The .chisel format · Auto Chisel 2">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body data-en="The .chisel format · Auto Chisel 2" data-ru="Формат .chisel · Auto Chisel 2">
+<header><button class="burger" aria-label="Menu" aria-expanded="false"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+<a class="brand" href="index.html"><img src="logo.png" width="40" height="40" alt=""><span>Auto Chisel 2</span></a><a class="ver" href="changelog.html">1.4.0</a>
+<div class="search" role="search"><input type="search" autocomplete="off"><kbd>Ctrl K</kbd><div class="hits"></div></div>
+<div class="lang"><button type="button" data-l="en">EN</button><button type="button" data-l="ru">RU</button></div>
+<a class="btn main" href="https://mods.vintagestory.at/autochisel2" target="_blank" rel="noopener"><span class="en" lang="en">Download</span><span class="ru" lang="ru">Скачать</span></a></header>
+<div class="frame"><nav class="side" aria-label="Guide"><h2><span class="en" lang="en">Start</span><span class="ru" lang="ru">Начало</span></h2><a href="index.html"><span class="en" lang="en">Home</span><span class="ru" lang="ru">Главная</span></a><a href="start.html"><span class="en" lang="en">Getting started</span><span class="ru" lang="ru">Первые шаги</span></a>
+<h2><span class="en" lang="en">Models</span><span class="ru" lang="ru">Модели</span></h2><a href="models.html"><span class="en" lang="en">Model browser</span><span class="ru" lang="ru">Браузер моделей</span></a><a href="editor.html"><span class="en" lang="en">Model editor</span><span class="ru" lang="ru">Редактор моделей</span><span class="new"><span class="en" lang="en">new</span><span class="ru" lang="ru">новое</span></span></a><a href="materials.html"><span class="en" lang="en">Materials</span><span class="ru" lang="ru">Материалы</span></a><a href="generators.html"><span class="en" lang="en">Generators</span><span class="ru" lang="ru">Генераторы</span></a><a href="import.html"><span class="en" lang="en">3D model import</span><span class="ru" lang="ru">Импорт 3D-моделей</span></a><a href="pixel-art.html"><span class="en" lang="en">Pixel art</span><span class="ru" lang="ru">Пиксель-арт</span></a>
+<h2><span class="en" lang="en">In the world</span><span class="ru" lang="ru">В мире</span></h2><a href="world.html"><span class="en" lang="en">Hologram and keys</span><span class="ru" lang="ru">Голограмма и клавиши</span></a><a href="builder.html"><span class="en" lang="en">Builder</span><span class="ru" lang="ru">Стройка</span></a><a href="copy.html"><span class="en" lang="en">Copy from the world</span><span class="ru" lang="ru">Копирование из мира</span></a><a href="converter.html"><span class="en" lang="en">Converter</span><span class="ru" lang="ru">Конвертер</span></a>
+<h2><span class="en" lang="en">More</span><span class="ru" lang="ru">Ещё</span></h2><a href="catalog.html"><span class="en" lang="en">Online catalog</span><span class="ru" lang="ru">Онлайн-каталог</span></a><a href="big-models.html"><span class="en" lang="en">Big models and memory</span><span class="ru" lang="ru">Большие модели и память</span></a><a href="settings.html"><span class="en" lang="en">Settings</span><span class="ru" lang="ru">Настройки</span></a><a href="faq.html"><span class="en" lang="en">Questions</span><span class="ru" lang="ru">Вопросы</span></a><a href="changelog.html"><span class="en" lang="en">What's new</span><span class="ru" lang="ru">Что нового</span></a>
+<h2><span class="en" lang="en">For authors</span><span class="ru" lang="ru">Авторам</span></h2><a href="writing-generators.html"><span class="en" lang="en">Writing generators</span><span class="ru" lang="ru">Как писать генераторы</span></a><a href="chisel-format.html" class="here" aria-current="page"><span class="en" lang="en">The .chisel format</span><span class="ru" lang="ru">Формат .chisel</span></a><a class="sub" href="#overview">Overview</a><a class="sub" href="#header-48-bytes">Header (48 bytes)</a><a class="sub" href="#palette-1024-bytes">Palette (1024 bytes)</a><a class="sub" href="#note">Note</a><a class="sub" href="#group-table">Group table</a><a class="sub" href="#cells">Cells</a><a class="sub" href="#extras-and-tail">Extras and tail</a><a class="sub" href="#hash">Hash</a><a class="sub" href="#reading-a-file-step-by-step">Reading a file, step by step</a><a class="sub" href="#reference-reader-c">Reference reader (C#)</a><a class="sub" href="#converting">Converting</a></nav>
+<main><h1><span class="en" lang="en">The .chisel format</span><span class="ru" lang="ru">Формат .chisel</span></h1>
+<p class="lead ru">Эта страница пока только на английском.</p><article class="md" lang="en"><h1>The .chisel model format</h1>
+<p><code>.chisel</code> is the model file of Auto Chisel 2. It stores the same thing a MagicaVoxel <code>.vox</code> stores (voxel positions, a palette index per voxel and a 256-colour palette) plus the blocks the player assigned to the colours, so a model sent to someone arrives with its materials.</p>
+<p>It is made for big models. A <code>.vox</code> spends 4 bytes on every voxel and has a size limit of 256 per side; a <code>.chisel</code> stores the model in 16×16×16 cells, a full cell of one colour takes 14 bytes, and groups of cells are compressed separately, so files are read and written in parallel and a model of billions of voxels fits into a few megabytes.</p>
+<p><strong>The format is public.</strong> Anyone may read and write <code>.chisel</code> files in their own programs, mods and tools, free of charge and without asking. This document may be copied and translated.</p>
+<h2 id="overview">Overview</h2>
+<p>All numbers are little endian. Offsets are from the start of the file.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Size</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Header</td>
+<td>48</td>
+<td>magic, version, compression, flags, counts, bounds</td>
+</tr>
+<tr>
+<td>Palette</td>
+<td>1024</td>
+<td>256 × RGBA</td>
+</tr>
+<tr>
+<td>Note</td>
+<td>4 + n</td>
+<td>length (int32) + UTF-8 text</td>
+</tr>
+<tr>
+<td>Group table</td>
+<td>32 × groups</td>
+<td>where each group of cells is</td>
+</tr>
+<tr>
+<td>Groups</td>
+<td></td>
+<td>compressed runs of encoded cells</td>
+</tr>
+<tr>
+<td>Extras</td>
+<td></td>
+<td>sections with materials (optional)</td>
+</tr>
+<tr>
+<td>Tail</td>
+<td>16</td>
+<td>where the extras start, their checksum, <code>CHSX</code> (optional)</td>
+</tr>
+</tbody></table></div>
+<p>Coordinates are the game&#39;s: <strong>X</strong> east, <strong>Y</strong> up, <strong>Z</strong> south. Voxel coordinates may be negative.</p>
+<h2 id="header-48-bytes">Header (48 bytes)</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Type</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>uint32</td>
+<td>magic <code>0x4C534843</code> = ASCII <code>CHSL</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>uint16</td>
+<td>version, currently <code>1</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>uint8</td>
+<td>compression of the groups: <code>0</code> none, <code>1</code> Deflate (raw, RFC 1951), <code>2</code> Brotli</td>
+</tr>
+<tr>
+<td>7</td>
+<td>uint8</td>
+<td>flags: bit 0 = block aligned (keep the model on the 16-voxel grid it was drawn on; otherwise empty margins may be cut off when placing)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>int64</td>
+<td>number of voxels</td>
+</tr>
+<tr>
+<td>16</td>
+<td>int32</td>
+<td>number of cells</td>
+</tr>
+<tr>
+<td>20</td>
+<td>int32</td>
+<td>number of groups</td>
+</tr>
+<tr>
+<td>24</td>
+<td>int32 × 3</td>
+<td>minimum voxel X, Y, Z (inclusive)</td>
+</tr>
+<tr>
+<td>36</td>
+<td>int32 × 3</td>
+<td>maximum voxel X, Y, Z (inclusive)</td>
+</tr>
+</tbody></table></div>
+<p>A reader should refuse a version it does not know.</p>
+<h2 id="palette-1024-bytes">Palette (1024 bytes)</h2>
+<p>256 entries of 4 bytes: R, G, B, A. A voxel&#39;s colour is <code>palette[index]</code>. Index 0 is not a colour: voxels use 1–255.</p>
+<h2 id="note">Note</h2>
+<p>An int32 length (at most 1 MiB) and that many bytes of UTF-8 text: where the model came from (<code>shape</code>, an import, a copy). Free form; may be empty.</p>
+<h2 id="group-table">Group table</h2>
+<p>One 32-byte entry per group, right after the note:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Type</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>int64</td>
+<td>offset of the compressed group in the file</td>
+</tr>
+<tr>
+<td>8</td>
+<td>int32</td>
+<td>compressed size</td>
+</tr>
+<tr>
+<td>12</td>
+<td>int32</td>
+<td>raw (decompressed) size</td>
+</tr>
+<tr>
+<td>16</td>
+<td>int32</td>
+<td>index of the group&#39;s first cell (cells are numbered across the whole file)</td>
+</tr>
+<tr>
+<td>20</td>
+<td>int32</td>
+<td>number of cells in the group</td>
+</tr>
+<tr>
+<td>24</td>
+<td>uint64</td>
+<td>hash of the raw bytes, see <a href="#hash">Hash</a></td>
+</tr>
+</tbody></table></div>
+<p>The first group starts at <code>first cell = 0</code>, every next one where the previous ended, and the cell counts add up to the header&#39;s cell count. Groups are independent: they can be decompressed and decoded in any order, on any number of threads. The writer closes a group at 1 MiB of raw data or 8192 cells.</p>
+<h2 id="cells">Cells</h2>
+<p>A decompressed group is its cells one after another. A cell covers 16×16×16 voxels.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Type</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>int32</td>
+<td>cell X (voxel X &gt;&gt; 4)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>int32</td>
+<td>cell Y</td>
+</tr>
+<tr>
+<td>8</td>
+<td>int32</td>
+<td>cell Z</td>
+</tr>
+<tr>
+<td>12</td>
+<td>uint8</td>
+<td>tag</td>
+</tr>
+<tr>
+<td>13</td>
+<td></td>
+<td>shape, then colours</td>
+</tr>
+</tbody></table></div>
+<p>Tag bits:</p>
+<ul>
+<li>bits 0–1, <strong>shape</strong>:<ul>
+<li><code>0</code> full: all 4096 voxels are filled, nothing follows for the shape;</li>
+<li><code>1</code> bits: 512 bytes, one bit per voxel, bit <code>i</code> is <code>bytes[i &gt;&gt; 3] &gt;&gt; (i &amp; 7) &amp; 1</code>;</li>
+<li><code>2</code> list: uint16 count <code>n</code>, then <code>n</code> uint16 local indices, strictly ascending.</li>
+</ul>
+</li>
+<li>bit 2, <strong>colours</strong>: <code>0</code> one colour for the whole cell (1 byte), <code>1</code> one byte per filled voxel, in ascending local index order.</li>
+</ul>
+<p>The <strong>local index</strong> of a voxel in its cell is <code>x &lt;&lt; 8 | y &lt;&lt; 4 | z</code>, with <code>x</code>, <code>y</code>, <code>z</code> from 0 to 15. The voxel&#39;s coordinates are <code>cellX * 16 + x</code>, <code>cellY * 16 + y</code>, <code>cellZ * 16 + z</code>.</p>
+<p>So a solid cell of one colour is 14 bytes: coordinates, tag <code>0</code>, colour. Empty cells are not stored. The writer uses the list shape when <code>2 + 2n &lt; 512</code>, else bits.</p>
+<h2 id="extras-and-tail">Extras and tail</h2>
+<p>The voxels end where the last group ends. Then come the extras and a 16-byte tail:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Offset (from the end)</th>
+<th>Type</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>−16</td>
+<td>int64</td>
+<td>offset where the extras start</td>
+</tr>
+<tr>
+<td>−8</td>
+<td>uint32</td>
+<td>checksum of the extras, see <a href="#hash">Hash</a></td>
+</tr>
+<tr>
+<td>−4</td>
+<td>uint32</td>
+<td>magic <code>0x58534843</code> = ASCII <code>CHSX</code></td>
+</tr>
+</tbody></table></div>
+<p>A file without a valid tail (wrong magic, bad offset or checksum) is a model without materials. The extras are at most 16 MiB.</p>
+<p>Because the extras come last, changing a model&#39;s materials rewrites only the end of the file. The mod keeps the file&#39;s modification time when it does that, since the voxels did not change.</p>
+<p>The extras are sections, one after another:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>uint32</td>
+<td>tag</td>
+</tr>
+<tr>
+<td>int32</td>
+<td>length of the payload</td>
+</tr>
+<tr>
+<td>bytes</td>
+<td>payload</td>
+</tr>
+</tbody></table></div>
+<p>A reader skips tags it does not know. Strings below are .NET <code>BinaryWriter</code> strings: a length in bytes as a 7-bit encoded integer (LEB128, unsigned), then UTF-8.</p>
+<h3><code>MATS</code> (<code>0x5354414D</code>): materials</h3>
+<p>The blocks the player chose for the colours.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>int32</td>
+<td>front side: the side of the model that faced the player when it was copied from the world, <code>1</code> north, <code>2</code> east, <code>3</code> south (the default), <code>4</code> west</td>
+</tr>
+<tr>
+<td>uint16</td>
+<td>count</td>
+</tr>
+<tr>
+<td>per entry: uint8</td>
+<td>palette index</td>
+</tr>
+<tr>
+<td>per entry: string</td>
+<td>block code, for example <code>game:rock-granite</code></td>
+</tr>
+</tbody></table></div>
+<p>Entries are sorted by palette index.</p>
+<h3><code>ORIG</code> (<code>0x4749524F</code>): original materials</h3>
+<p>Same layout as <code>MATS</code>: the blocks a model had when it was made (copied from the world, generated with materials). The player can go back to them.</p>
+<h3><code>RULE</code> (<code>0x454C5552</code>): material rules</h3>
+<p>Per block code: switched off, or replaced by another block.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>uint16</td>
+<td>count</td>
+</tr>
+<tr>
+<td>per entry: string</td>
+<td>block code</td>
+</tr>
+<tr>
+<td>per entry: uint8</td>
+<td>flags: bit 0 switched off, bit 1 replaced</td>
+</tr>
+<tr>
+<td>per entry: string</td>
+<td>replacement block code, only when bit 1 is set</td>
+</tr>
+</tbody></table></div>
+<p>Entries are sorted by code, case-insensitive.</p>
+<h3><code>CTLG</code> (<code>0x474C5443</code>): online catalog</h3>
+<p>The id of a model downloaded from the mod&#39;s online catalog, one string. Models made in any other way do not have this section.</p>
+<h2 id="hash">Hash</h2>
+<p>The group hash (and the base of the tail checksum), over a byte array <code>data</code> of length <code>len</code>:</p>
+<pre><code>h = 0xCBF29CE484222325 XOR len
+for each whole 8-byte word w (little endian):
+    h = rotl64((h XOR w) * 0x9E3779B97F4A7C15, 29)
+for each remaining byte b:
+    h = (h XOR b) * 0x100000001B3
+h = h XOR (h &gt;&gt; 32)
+hash = h * 0xD6E8FEB86659FD93
+</code></pre>
+<p>All arithmetic is unsigned 64-bit, wrapping.</p>
+<p>The tail checksum, for the extras bytes <code>body</code> that start at offset <code>start</code>:</p>
+<pre><code>h = hash(body) XOR (start * 0x9E3779B97F4A7C15)
+checksum = uint32(h XOR (h &gt;&gt; 32))
+</code></pre>
+<h2 id="reading-a-file-step-by-step">Reading a file, step by step</h2>
+<ol>
+<li>Read 1076 bytes: header, palette and the note length. Check the magic and version.</li>
+<li>Read the note and the group table.</li>
+<li>For every group: read <code>compressed size</code> bytes at its offset, decompress them to <code>raw size</code> bytes, check the hash.</li>
+<li>Decode the cells of the group one after another.</li>
+<li>For materials: read the last 16 bytes; if they end with <code>CHSX</code>, read the extras from their offset up to the tail, check the checksum and read the sections.</li>
+</ol>
+<h2 id="reference-reader-c">Reference reader (C#)</h2>
+<p>A minimal reader with no dependencies beyond .NET. It calls <code>voxel(x, y, z, paletteIndex)</code> for every voxel.</p>
+<pre><code class="language-csharp">using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+
+public static class ChiselReader
+{
+    public static byte[][] Read(string path, Action&lt;int, int, int, byte&gt; voxel)
+    {
+        byte[] f = File.ReadAllBytes(path);
+        ReadOnlySpan&lt;byte&gt; s = f;
+        uint magic = BinaryPrimitives.ReadUInt32LittleEndian(s);
+        if (magic != 0x4C534843) throw new InvalidDataException(&quot;not a .chisel file&quot;);
+        if (BinaryPrimitives.ReadUInt16LittleEndian(s[4..]) != 1) throw new InvalidDataException(&quot;unknown version&quot;);
+        byte compression = f[6];
+        int groups = BinaryPrimitives.ReadInt32LittleEndian(s[20..]);
+        var palette = new byte[256][];
+        for (int i = 0; i &lt; 256; i++) palette[i] = s.Slice(48 + i * 4, 4).ToArray();
+        int noteLength = BinaryPrimitives.ReadInt32LittleEndian(s[1072..]);
+        int table = 1076 + noteLength;
+        for (int g = 0; g &lt; groups; g++)
+        {
+            ReadOnlySpan&lt;byte&gt; e = s.Slice(table + g * 32, 32);
+            long offset = BinaryPrimitives.ReadInt64LittleEndian(e);
+            int packed = BinaryPrimitives.ReadInt32LittleEndian(e[8..]);
+            int rawSize = BinaryPrimitives.ReadInt32LittleEndian(e[12..]);
+            int cells = BinaryPrimitives.ReadInt32LittleEndian(e[20..]);
+            byte[] raw = Decompress(f.AsSpan((int)offset, packed), rawSize, compression);
+            int p = 0;
+            for (int c = 0; c &lt; cells; c++) p = Cell(raw, p, voxel);
+        }
+        return palette;
+    }
+
+    static int Cell(byte[] r, int p, Action&lt;int, int, int, byte&gt; voxel)
+    {
+        ReadOnlySpan&lt;byte&gt; s = r;
+        int cx = BinaryPrimitives.ReadInt32LittleEndian(s[p..]) * 16;
+        int cy = BinaryPrimitives.ReadInt32LittleEndian(s[(p + 4)..]) * 16;
+        int cz = BinaryPrimitives.ReadInt32LittleEndian(s[(p + 8)..]) * 16;
+        int tag = r[p + 12];
+        p += 13;
+        int[] idx;
+        switch (tag &amp; 3)
+        {
+            case 0:
+                idx = new int[4096];
+                for (int i = 0; i &lt; 4096; i++) idx[i] = i;
+                break;
+            case 1:
+            {
+                var list = new System.Collections.Generic.List&lt;int&gt;();
+                for (int i = 0; i &lt; 4096; i++) if ((r[p + (i &gt;&gt; 3)] &gt;&gt; (i &amp; 7) &amp; 1) != 0) list.Add(i);
+                idx = list.ToArray();
+                p += 512;
+                break;
+            }
+            default:
+            {
+                int n = BinaryPrimitives.ReadUInt16LittleEndian(s[p..]);
+                p += 2;
+                idx = new int[n];
+                for (int i = 0; i &lt; n; i++, p += 2) idx[i] = BinaryPrimitives.ReadUInt16LittleEndian(s[p..]);
+                break;
+            }
+        }
+        bool perVoxel = (tag &amp; 4) != 0;
+        byte one = perVoxel ? (byte)0 : r[p++];
+        for (int i = 0; i &lt; idx.Length; i++)
+        {
+            int li = idx[i];
+            voxel(cx + (li &gt;&gt; 8), cy + (li &gt;&gt; 4 &amp; 15), cz + (li &amp; 15), perVoxel ? r[p + i] : one);
+        }
+        return perVoxel ? p + idx.Length : p;
+    }
+
+    static byte[] Decompress(ReadOnlySpan&lt;byte&gt; packed, int rawSize, byte compression)
+    {
+        var raw = new byte[rawSize];
+        switch (compression)
+        {
+            case 0: packed.CopyTo(raw); break;
+            case 1:
+                using (var ds = new DeflateStream(new MemoryStream(packed.ToArray()), CompressionMode.Decompress))
+                    ds.ReadExactly(raw);
+                break;
+            case 2:
+                if (!BrotliDecoder.TryDecompress(packed, raw, out int n) || n != rawSize) throw new InvalidDataException(&quot;bad group&quot;);
+                break;
+            default: throw new InvalidDataException(&quot;unknown compression&quot;);
+        }
+        return raw;
+    }
+}
+</code></pre>
+<p>This reader skips the hashes and the extras for brevity. The mod&#39;s own reader and writer are in <a href="https://github.com/Hukk0/AutoChisel2/blob/main/AutomaticChiselling/CompactModelFile.cs"><code>AutomaticChiselling/CompactModelFile.cs</code></a>.</p>
+<h2 id="converting">Converting</h2>
+<p>The mod&#39;s <strong>Converter</strong> tab turns a <code>.chisel</code> into a <code>.vox</code> (for MagicaVoxel and other editors) or a WorldEdit <code>.json</code> schematic, and back. A <code>.vox</code> dropped into the models folder is converted to <code>.chisel</code> when materials are assigned to it.</p>
+</article>
+<div class="pn"><a href="writing-generators.html"><small><span class="en" lang="en">Back</span><span class="ru" lang="ru">Назад</span></small><span class="en" lang="en">Writing generators</span><span class="ru" lang="ru">Как писать генераторы</span></a></div></main></div>
+<script src="app.js"></script></body></html>
