@@ -10,6 +10,23 @@ namespace AutomaticChiselling;
 /// </summary>
 public abstract class OneTimeDialog : GuiDialog
 {
+	/// <summary>
+	/// Opens a window from a press of the mouse. After handling the press the game raises the window that was clicked, which
+	/// would cover the new one and keep the keyboard: so the new one is raised once more afterwards.
+	/// </summary>
+	internal static void OpenAbove(ICoreClientAPI capi, GuiDialog window, Action then = null)
+	{
+		window.TryOpen();
+		capi.Event.EnqueueMainThreadTask(delegate
+		{
+			if (window.IsOpened())
+			{
+				capi.Gui.RequestFocus(window);
+				then?.Invoke();
+			}
+		}, "autochisel_openabove");
+	}
+
 	protected OneTimeDialog(ICoreClientAPI capi)
 		: base(capi)
 	{

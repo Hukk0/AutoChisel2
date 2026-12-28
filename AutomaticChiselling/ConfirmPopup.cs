@@ -23,8 +23,9 @@ public class ConfirmPopup : OneTimeDialog
 		ElementBounds bounds = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
 		ElementBounds bg = ElementBounds.Fixed(0.0, 0.0, W, h);
 		ElementBounds text = ElementBounds.Fixed(20.0, 45.0, W - 40.0, textH);
-		ElementBounds cancel = ElementBounds.Fixed(W - 15.0 - 120.0, h - 47.0, 120.0, 32.0);
-		ElementBounds ok = ElementBounds.Fixed(W - 15.0 - 120.0 - 10.0 - 160.0, h - 47.0, 160.0, 32.0);
+		double cancelW = Math.Max(120.0, TextInputPopup.ButtonWidth(cancelText)), okW = Math.Max(160.0, TextInputPopup.ButtonWidth(confirmText));
+		ElementBounds cancel = ElementBounds.Fixed(W - 15.0 - cancelW, h - 47.0, cancelW, 32.0);
+		ElementBounds ok = ElementBounds.Fixed(W - 15.0 - cancelW - 10.0 - okW, h - 47.0, okW, 32.0);
 		CloseOpen<ConfirmPopup>(capi);
 		SingleComposer = capi.Gui.CreateCompo("autochisel_confirm", bounds)
 			.AddShadedDialogBG(bg)

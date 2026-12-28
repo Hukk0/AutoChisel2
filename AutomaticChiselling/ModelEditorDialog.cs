@@ -652,6 +652,19 @@ public sealed partial class ModelEditorDialog : OneTimeDialog
 		Write(name, false);
 	}
 
+	private void OpenPopup(GuiDialog p)
+	{
+		popup = p;
+		OneTimeDialog.OpenAbove(capi, p, delegate
+		{
+			// The button's release goes to the popup, not here: without this the next press in the editor would be lost.
+			if (drag == Drag.Panel && pressed == null)
+			{
+				drag = Drag.None;
+			}
+		});
+	}
+
 	private void SaveAsNew()
 	{
 		if (busy)
@@ -671,8 +684,7 @@ public sealed partial class ModelEditorDialog : OneTimeDialog
 				Write(text.Trim(), true);
 			}
 		};
-		popup = p;
-		p.TryOpen();
+		OpenPopup(p);
 	}
 
 	private void Write(string to, bool isNew)
@@ -755,8 +767,7 @@ public sealed partial class ModelEditorDialog : OneTimeDialog
 		{
 			OnConfirm = () => TryClose()
 		};
-		popup = p;
-		p.TryOpen();
+		OpenPopup(p);
 	}
 
 	public override void OnGuiClosed()

@@ -77,7 +77,7 @@ public partial class ModelBrowserDialog
             }
         };
         editor = new ModelEditorDialog(capi, job);
-        editor.TryOpen();
+        OneTimeDialog.OpenAbove(capi, editor);
     }
 
     private void EditImport()

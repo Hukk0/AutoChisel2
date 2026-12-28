@@ -30,7 +30,7 @@ public class TextInputPopup : OneTimeDialog
 	}
 
 	/// <summary>Button width that fits <paramref name="text"/> at the current GUI scale (at least 100).</summary>
-	private static double ButtonWidth(string text)
+	internal static double ButtonWidth(string text)
 	{
 		double w;
 		try
