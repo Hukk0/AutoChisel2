@@ -4,13 +4,14 @@ Client-side mod for [Vintage Story](https://www.vintagestory.at/): pick a model,
 
 Mod page and downloads: https://mods.vintagestory.at/autochisel2
 
-![Models](docs/images/en/list.png)
+![Models](docs/images/en/mods.png)
 
 | | |
 |---|---|
-| ![Generators](docs/images/en/gen-japanese-house.png) | ![Colours](docs/images/en/colours.png) |
-| ![Import mesh](docs/images/en/import-max.png) | ![Pixel art](docs/images/en/pixel.png) |
-| ![Slice by height](docs/images/slice-y.png) | ![Slice by depth](docs/images/slice-z.png) |
+| ![Generators](docs/images/en/japanese4.png) | ![Colours](docs/images/en/cols4.png) |
+| ![Import mesh](docs/images/en/mesh4.png) | ![Pixel art](docs/images/en/art4.png) |
+
+![Slice by height and by depth](docs/images/slice4.png)
 
 ## Model editor
 
